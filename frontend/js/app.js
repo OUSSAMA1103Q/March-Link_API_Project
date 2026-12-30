@@ -169,12 +169,14 @@
           ["/admin/requests", "All requests"],
           ["/admin/board", "Daily board"],
           ["/admin/resources", "Buildings"],
+          ["/map", "Map"],
           ["/notifications", "Notifications"],
         ]
       : [
           ["/dashboard", "Dashboard"],
           ["/requests/new", "New request"],
           ["/requests", "My requests"],
+          ["/map", "Map"],
           ["/notifications", "Notifications"],
         ];
 
@@ -636,6 +638,11 @@
         }
         ${item.status === "approved" ? `<div class="alert info">This request is approved and waiting for a date and time. The schedule is not reserved yet.</div>` : ""}
         <section class="panel">${requestDetails(item)}</section>
+        <section class="panel">
+          <h2>Assigned building on the map</h2>
+          <p class="muted">Bir El Kassaa is shown around an approximate map center. Numbered markers are placeholder buildings, not official positions.</p>
+          <div id="request-map" class="map-panel"></div>
+        </section>
         <div id="detail-alert"></div>
         ${
           canCancel
@@ -649,6 +656,7 @@
         document.getElementById("cancel-btn").onclick = () => confirmCancel(item);
       }
       if (isAdmin()) bindAdminActions(item);
+      await paintRequestMap(item);
     } catch (err) {
       if (!handleAuthError(err)) errorView(err.status === 404 ? "This request was not found." : err.message);
     }
@@ -727,6 +735,10 @@
               <label for="habata_id">Habata team</label>
               <select id="habata_id"><option value="">Loading…</option></select>
               <span class="hint">Names and phones are fake. Unavailable teams cannot be assigned.</span>
+            </div>
+            <div class="full">
+              <p class="muted">Select a numbered placeholder building on the map. Unavailable buildings stay visible and cannot be assigned.</p>
+              <div id="assign-map" class="map-panel"></div>
             </div>
             <div class="full">
               <label for="assign_notes">Admin notes</label>
@@ -937,9 +949,97 @@
             )
           )
           .join("");
+      window.MarcheLinkMap.renderMarketMap("assign-map", {
+        buildings,
+        center: buildingsData.map_center,
+        highlightId: item.assigned_building_id,
+        selectable: true,
+        onSelect: (building) => {
+          const current = buildings.find((row) => Number(row.id) === Number(building.id));
+          if (!current) return;
+          if (!current.available && Number(item.assigned_building_id) !== Number(current.id)) {
+            document.getElementById("assign-alert").innerHTML =
+              `<div class="alert error">Building ${escapeHtml(current.building)} is unavailable.</div>`;
+            return;
+          }
+          buildingSelect.value = String(current.id);
+          document.getElementById("assign-alert").innerHTML = "";
+        },
+      });
     } catch (err) {
       if (handleAuthError(err)) return;
       if (summary) summary.textContent = err.message;
+    }
+  }
+
+  async function paintRequestMap(item) {
+    try {
+      const data = await API.listBuildings();
+      window.MarcheLinkMap.renderMarketMap("request-map", {
+        buildings: data.buildings || [],
+        center: data.map_center,
+        highlightId: item.assigned_building_id,
+        selectable: false,
+      });
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      const box = document.getElementById("request-map");
+      if (box) box.innerHTML = `<div class="alert error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  async function renderMapPage() {
+    loadingView("Loading market map…");
+    try {
+      const [buildingsData, requestsData] = await Promise.all([
+        API.listBuildings(),
+        isAdmin() ? API.listAdminRequests() : API.listMyRequests(),
+      ]);
+      const buildings = buildingsData.buildings || [];
+      const requests = requestsData.requests || [];
+      const assigned = requests.find(
+        (item) =>
+          item.assigned_building_id &&
+          ["scheduled", "in_progress"].includes(item.status)
+      );
+      const highlightId = isAdmin() ? null : assigned && assigned.assigned_building_id;
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Bir El Kassaa map</h1>
+            <p>Numbered markers are placeholder buildings. The map opens on an approximate center, not an official building position.</p>
+          </div>
+        </div>
+        <div class="alert info">${escapeHtml(buildingsData.placeholder_assumption || "")} ${escapeHtml((buildingsData.map_center && buildingsData.map_center.note) || "")}</div>
+        ${
+          !isAdmin() && assigned
+            ? `<div class="alert success">Your assigned building ${escapeHtml(assigned.assigned_building.building)} is highlighted.</div>`
+            : ""
+        }
+        ${
+          isAdmin()
+            ? `<p class="muted">Click a building to read its number and availability. Assign it from an approved request.</p>`
+            : `<p class="muted">Your assigned building is highlighted when a scheduled visit exists.</p>`
+        }
+        <div id="market-map" class="map-panel"></div>
+      `;
+      window.MarcheLinkMap.renderMarketMap("market-map", {
+        buildings,
+        center: buildingsData.map_center,
+        highlightId,
+        selectable: isAdmin(),
+        onSelect: isAdmin()
+          ? (building) => {
+              toast(
+                building.building +
+                  (building.available ? " is available." : " is unavailable.")
+              );
+            }
+          : null,
+      });
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
     }
   }
 
@@ -1423,12 +1523,14 @@
     const userDetail = path.match(/^\/requests\/(\d+)$/);
     if (userDetail) return renderRequestDetail(userDetail[1]);
     if (path === "/notifications") return renderNotifications();
+    if (path === "/map") return renderMapPage();
     if (path === "/admin") return renderAdminDashboard();
     if (path === "/admin/requests") return renderAdminRequests(query);
     const adminDetail = path.match(/^\/admin\/requests\/(\d+)$/);
     if (adminDetail) return renderRequestDetail(adminDetail[1]);
     if (path === "/admin/board") return renderBoard(query);
     if (path === "/admin/resources") return renderAdminResources();
+    if (path === "/admin/map") return renderMapPage();
 
     errorView("This page does not exist.");
   }

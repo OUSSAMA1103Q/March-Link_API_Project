@@ -389,6 +389,29 @@ tr.clickable:hover { background: #faf6ee; }
 .muted { color: var(--muted); }
 .stack { display: grid; gap: 12px; }
 
+.map-panel {
+  height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #d9e4d6;
+}
+.building-marker {
+  background: var(--green);
+  color: white;
+  border: 2px solid white;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
+.building-marker.highlighted {
+  background: var(--clay);
+  transform: scale(1.12);
+}
+.building-marker span { line-height: 1; }
+
 @media (max-width: 960px) {
   .stats, .filters, .board, .auth-shell, .form-grid, .detail-grid {
     grid-template-columns: 1fr 1fr;
