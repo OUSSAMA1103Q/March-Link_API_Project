@@ -390,27 +390,33 @@ tr.clickable:hover { background: #faf6ee; }
 .stack { display: grid; gap: 12px; }
 
 .map-panel {
-  height: 420px;
+  height: 540px;
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
-  background: #d9e4d6;
+  background: #3d4638;
 }
 .building-marker {
-  background: var(--green);
+  background: #10281d;
   color: white;
-  border: 2px solid white;
+  border: 3px solid #fff;
   border-radius: 999px;
   display: grid;
   place-items: center;
-  font-weight: 700;
-  box-shadow: var(--shadow);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7), 0 8px 16px rgba(0, 0, 0, 0.35);
 }
 .building-marker.highlighted {
   background: var(--clay);
   transform: scale(1.12);
 }
 .building-marker span { line-height: 1; }
+.leaflet-control-attribution {
+  background: rgba(255, 253, 248, 0.92) !important;
+  color: #1c241c;
+}
 
 @media (max-width: 960px) {
   .stats, .filters, .board, .auth-shell, .form-grid, .detail-grid {

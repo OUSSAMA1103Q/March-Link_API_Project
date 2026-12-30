@@ -8,50 +8,51 @@ from db import db
 from models.building import Building
 from models.habata import Habata
 
-# Approximate map center for Bir El Kassaa, used only to place placeholders.
-# This is not an official market survey point.
+# Approximate map center for the Bir El Kassaa wholesale market, used only to
+# keep placeholder markers on the opening view. These coordinates are not
+# official building positions and do not match real market halls.
 PLACEHOLDER_BUILDINGS = [
     {
         "building": "P-01",
         "name": "Placeholder building P-01",
         "phone": "00 000 101",
-        "latitude": 36.7548,
-        "longitude": 10.2146,
+        "latitude": 36.7272,
+        "longitude": 10.2240,
     },
     {
         "building": "P-02",
         "name": "Placeholder building P-02",
         "phone": "00 000 102",
-        "latitude": 36.7554,
-        "longitude": 10.2162,
+        "latitude": 36.7278,
+        "longitude": 10.2256,
     },
     {
         "building": "P-03",
         "name": "Placeholder building P-03",
         "phone": "00 000 103",
-        "latitude": 36.7539,
-        "longitude": 10.2171,
+        "latitude": 36.7263,
+        "longitude": 10.2265,
     },
     {
         "building": "P-04",
         "name": "Placeholder building P-04",
         "phone": "00 000 104",
-        "latitude": 36.7544,
-        "longitude": 10.2188,
+        "latitude": 36.7268,
+        "longitude": 10.2282,
     },
     {
         "building": "P-05",
         "name": "Placeholder building P-05",
         "phone": "00 000 105",
-        "latitude": 36.7532,
-        "longitude": 10.2154,
+        "latitude": 36.7256,
+        "longitude": 10.2248,
     },
     {
         "building": "P-06",
         "name": "Placeholder building P-06",
         "phone": "00 000 106",
-        "latitude": 36.7528,
-        "longitude": 10.2179,
+        "latitude": 36.7252,
+        "longitude": 10.2273,
     },
 ]
 

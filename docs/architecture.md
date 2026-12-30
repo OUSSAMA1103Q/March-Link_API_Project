@@ -11,11 +11,11 @@ flowchart LR
   Browser["Browser frontend\nHTML / CSS / JS\nport 8080"]
   API["Flask API\nJWT + Swagger\nport 5000"]
   DB[("SQLite locally\nPostgreSQL later")]
-  OSM["OpenStreetMap tiles"]
+  Satellite["EOxCloudless satellite tiles"]
   Weather["Open-Meteo forecast"]
   Holidays["Nager.Date Tunisia holidays"]
   Browser -->|"HTTP JSON\nAuthorization Bearer"| API
-  Browser -->|"Leaflet tiles"| OSM
+  Browser -->|"Leaflet tiles"| Satellite
   API -->|"SQLAlchemy"| DB
   API -->|"HTTPS forecast\nno API key"| Weather
   API -->|"HTTPS holiday list\nno API key"| Holidays

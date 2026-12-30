@@ -1,6 +1,13 @@
 (function () {
-  const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-  const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  // Open EOxCloudless satellite tiles. No API key. Non-commercial student use.
+  // Esri World Imagery is clearer, but its terms require an ArcGIS license.
+  // Google satellite tiles need a private API key, so they are not used.
+  const TILE_URL =
+    "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg";
+  const ATTRIBUTION =
+    'EOxCloudless <a href="https://cloudless.eox.at">https://cloudless.eox.at</a> by <a href="https://eox.at">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2025)';
+  const DEFAULT_ZOOM = 17;
+  const FALLBACK_CENTER = { latitude: 36.7266, longitude: 10.2259 };
 
   function escapeHtml(value) {
     return window.MarcheLinkHtml.escapeHtml(value);
@@ -10,8 +17,8 @@
     return L.divIcon({
       className: "building-marker" + (highlighted ? " highlighted" : ""),
       html: "<span>" + escapeHtml(label) + "</span>",
-      iconSize: [36, 36],
-      iconAnchor: [18, 18],
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
     });
   }
 
@@ -24,15 +31,16 @@
     }
 
     const buildings = options.buildings || [];
-    const center = options.center || { latitude: 36.7542, longitude: 10.2165 };
+    const center = options.center || FALLBACK_CENTER;
     const highlightId = options.highlightId || null;
     const selectable = Boolean(options.selectable);
     const onSelect = options.onSelect;
 
     el.innerHTML = "";
-    const map = L.map(el).setView([center.latitude, center.longitude], 16);
+    const map = L.map(el).setView([center.latitude, center.longitude], DEFAULT_ZOOM);
     L.tileLayer(TILE_URL, {
-      maxZoom: 19,
+      maxZoom: 18,
+      maxNativeZoom: 16,
       attribution: ATTRIBUTION,
     }).addTo(map);
 
@@ -63,6 +71,7 @@
 
   window.MarcheLinkMap = {
     TILE_URL,
+    DEFAULT_ZOOM,
     renderMarketMap,
   };
 })();

@@ -13,8 +13,10 @@ def open_meteo_url():
 
 def weather_timeout_seconds():
     return float(os.getenv("WEATHER_TIMEOUT_SECONDS", "8"))
-FORECAST_LATITUDE = 36.7542
-FORECAST_LONGITUDE = 10.2165
+
+
+FORECAST_LATITUDE = 36.7266
+FORECAST_LONGITUDE = 10.2259
 FORECAST_TIMEZONE = "Africa/Tunis"
 
 # Open-Meteo daily forecasts cover a limited window around today.

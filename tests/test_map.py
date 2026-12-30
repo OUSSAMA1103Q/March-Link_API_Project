@@ -26,3 +26,17 @@ def test_buildings_include_numbers_positions_and_availability(client, app):
 def test_unauthenticated_map_catalog_is_rejected(client):
     response = client.get("/api/buildings")
     assert response.status_code == 401
+
+
+def test_map_defaults_to_satellite_tiles_and_closer_zoom():
+    import os
+
+    source = open(
+        os.path.join(os.path.dirname(__file__), "..", "frontend", "js", "map.js"),
+        encoding="utf-8",
+    ).read()
+    assert "tiles.maps.eox.at" in source
+    assert "s2cloudless-2025_3857" in source
+    assert "DEFAULT_ZOOM = 17" in source
+    assert "Placeholder position" in source
+    assert "tile.openstreetmap.org" not in source

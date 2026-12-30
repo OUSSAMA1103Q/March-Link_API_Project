@@ -38,7 +38,7 @@ You can also run only the API in Docker and keep this `serve.py` process on the 
 - Buyers and sellers register, log in, send requests, cancel a request that is still waiting for review, read notifications, open the map, and see their assigned building, habata team, and weather.
 - Admins review requests, see building and habata availability, assign a schedule from the map or the form, use the daily board, and start or complete a visit. If the chosen date is a Tunisian public holiday, the form warns and names the holiday. Scheduling is still allowed.
 
-Building numbers and map markers are placeholders. Habata names and phones are fake. The map uses OpenStreetMap tiles. The forecast comes from Open-Meteo through the API.
+Building numbers and map markers are placeholders. Habata names and phones are fake. The map opens closer on the wholesale market and uses EOxCloudless satellite tiles, which need no API key. The forecast comes from Open-Meteo through the API.
 
 Public registration cannot create an admin. Seed a local admin from `backend/.env` as described in the project README.
 

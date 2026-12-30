@@ -1062,7 +1062,7 @@
         <div class="page-title">
           <div>
             <h1>Bir El Kassaa map</h1>
-            <p>Numbered markers are placeholder buildings. The map opens on an approximate center, not an official building position.</p>
+            <p>Satellite view of the wholesale market area. Numbered markers are placeholder buildings. The map opens on an approximate center, not an official building position.</p>
           </div>
         </div>
         <div class="alert info">${escapeHtml(buildingsData.placeholder_assumption || "")} ${escapeHtml((buildingsData.map_center && buildingsData.map_center.note) || "")}</div>

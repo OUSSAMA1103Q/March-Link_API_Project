@@ -8,10 +8,11 @@ from seed_resources import PLACEHOLDER_BUILDINGS
 
 catalog_bp = Blueprint("catalog", __name__)
 
-# Approximate Bir El Kassaa center for map display. Not an official survey point.
+# Approximate center of the Bir El Kassaa wholesale market, used only to open the map.
+# This is not an official survey point and not a building position.
 MAP_CENTER = {
-    "latitude": 36.7542,
-    "longitude": 10.2165,
+    "latitude": 36.7266,
+    "longitude": 10.2259,
     "label": "Approximate map center for Bir El Kassaa",
     "note": (
         "This center is only for opening the map. It is not an official "

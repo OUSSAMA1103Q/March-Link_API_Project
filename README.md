@@ -78,7 +78,7 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - Admin review: list all requests, approve, reject with a reason, assign schedule and resources
 - Admin-only building and habata assignment from a catalog. Placeholder buildings and fake habata names/phones are seeded on startup
 - Unavailable buildings and habata teams cannot be assigned. Completing a request frees those catalog rows
-- Map of Bir El Kassaa with numbered placeholder buildings, using OpenStreetMap tiles and Leaflet
+- Map of Bir El Kassaa with numbered placeholder buildings, using EOxCloudless satellite tiles and Leaflet
 - Open-Meteo forecast for the visit date, shown to the admin and the request owner
 - Tunisian public holiday warning from Nager.Date when an admin chooses a holiday date. Scheduling is not blocked
 - Admin status updates: scheduled → in_progress → completed

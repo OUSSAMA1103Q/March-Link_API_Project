@@ -9,13 +9,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import argparse
 import os
 
-# Leaflet comes from the unpkg CDN. Map tiles come from OpenStreetMap.
+# Leaflet comes from the unpkg CDN. Map tiles come from EOxCloudless satellite imagery.
 # The browser calls the local API on localhost.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "script-src 'self' https://unpkg.com; "
     "style-src 'self' 'unsafe-inline' https://unpkg.com; "
-    "img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; "
+    "img-src 'self' data: blob: https://unpkg.com https://tiles.maps.eox.at; "
     "connect-src 'self' http://127.0.0.1:* http://localhost:*; "
     "font-src 'self' data:; "
     "object-src 'none'; "
@@ -39,7 +39,7 @@ def main():
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            # OpenStreetMap blocks tile requests that send no Referer.
+            # Keep a normal referrer so tile hosts can see the requesting site.
             self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
             self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
             super().end_headers()

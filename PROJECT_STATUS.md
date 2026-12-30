@@ -8,7 +8,7 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Logistics requests, admin review, schedule assignment, start, complete, cancel
 - Schedule conflict check for date, time slot, and location
 - Admin building and habata catalog, with placeholder buildings and fake habata data
-- Leaflet map of numbered placeholder buildings on OpenStreetMap tiles
+- Leaflet map of numbered placeholder buildings on EOxCloudless satellite tiles
 - Open-Meteo forecast for the visit date
 - Tunisian public holiday warning on admin scheduling, without blocking the assign
 - In-app notifications
