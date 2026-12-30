@@ -7,6 +7,9 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Flask API with JWT, Swagger, buyer/seller/admin roles
 - Logistics requests, admin review, schedule assignment, start, complete, cancel
 - Schedule conflict check for date, time slot, and location
+- Admin building and habata catalog, with placeholder buildings and fake habata data
+- Leaflet map of numbered placeholder buildings on OpenStreetMap tiles
+- Open-Meteo forecast for the visit date
 - In-app notifications
 - Postman collection
 - Browser frontend that calls the live API
@@ -28,7 +31,7 @@ See `README.md` for commands.
 - No Neon or other hosted PostgreSQL
 - No GitHub upload or GitHub Pages publish
 - No Flask-Migrate revision folder; local start uses `create_all()`
-- Market rules, including habata, still need validation
+- Market rules, including habata, building numbers, and map positions, still need validation
 - Email, SMS, payments, and trading stay outside this MVP
 
 ## Secrets

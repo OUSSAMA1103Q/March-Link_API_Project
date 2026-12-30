@@ -34,11 +34,36 @@ classDiagram
     +String assigned_time_slot
     +String assigned_location
     +String assigned_habata_team
+    +Integer assigned_building_id
+    +Integer assigned_habata_id
     +String status
     +Text admin_notes
     +Text rejection_reason
     +DateTime created_at
     +DateTime updated_at
+    +to_dict()
+  }
+
+  class Building {
+    +Integer id
+    +String name
+    +String phone
+    +String building
+    +Boolean available
+    +Float latitude
+    +Float longitude
+    +Boolean is_placeholder
+    +to_dict()
+  }
+
+  class Habata {
+    +Integer id
+    +String name
+    +String phone
+    +String building
+    +Integer building_id
+    +Boolean available
+    +Boolean is_fake
     +to_dict()
   }
 
@@ -55,6 +80,9 @@ classDiagram
   User "1" --> "*" LogisticsRequest : owns
   User "1" --> "*" Notification : receives
   LogisticsRequest "1" --> "*" Notification : about
+  Building "1" --> "*" Habata : home
+  LogisticsRequest --> Building : assigned placeholder
+  LogisticsRequest --> Habata : assigned fake team
 ```
 
 ## Roles
@@ -63,7 +91,7 @@ classDiagram
 | --- | --- |
 | `buyer` | Register, create and list own requests, cancel while `submitted`, read own notifications |
 | `seller` | Same request and notification actions as `buyer` |
-| `admin` | List every request, approve, reject, assign, start, complete |
+| `admin` | List every request, approve, reject, assign building and habata, start, complete |
 
 Public registration accepts only `buyer` or `seller`.
 

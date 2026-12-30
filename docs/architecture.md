@@ -11,8 +11,12 @@ flowchart LR
   Browser["Browser frontend\nHTML / CSS / JS\nport 8080"]
   API["Flask API\nJWT + Swagger\nport 5000"]
   DB[("SQLite locally\nPostgreSQL later")]
+  OSM["OpenStreetMap tiles"]
+  Weather["Open-Meteo forecast"]
   Browser -->|"HTTP JSON\nAuthorization Bearer"| API
+  Browser -->|"Leaflet tiles"| OSM
   API -->|"SQLAlchemy"| DB
+  API -->|"HTTPS forecast\nno API key"| Weather
 ```
 
 ## Local processes
@@ -35,22 +39,28 @@ flowchart TB
   Requests["resources/requests.py"]
   Admin["resources/admin.py"]
   Notes["resources/notifications.py"]
-  Models["models/\nUser, LogisticsRequest, Notification"]
+  Catalog["resources/catalog.py"]
+  WeatherApi["resources/weather.py"]
+  Models["models/\nUser, LogisticsRequest, Notification, Building, Habata"]
   App --> Auth
   App --> Requests
   App --> Admin
   App --> Notes
+  App --> Catalog
+  App --> WeatherApi
   Auth --> Models
   Requests --> Models
   Admin --> Models
   Notes --> Models
+  Catalog --> Models
+  WeatherApi --> Models
 ```
 
 ## Request flow
 
 1. A buyer or seller registers or logs in and receives a JWT.
 2. The user creates a logistics request. Status starts as `submitted`.
-3. An admin approves or rejects, then assigns date, time slot, location, and habata team.
+3. An admin approves or rejects, then assigns date, time slot, a placeholder building, and a fake habata team. Older clients may still send location and habata as free text.
 4. The owner can cancel only while the request is still `submitted`.
 5. After a successful approve, reject, assign, start, complete, or cancel, the API stores an in-app notification for the request owner.
 

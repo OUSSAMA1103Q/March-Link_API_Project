@@ -27,6 +27,17 @@ On startup the API creates `backend/instance/` if needed, then creates missing t
 - API base: `http://127.0.0.1:5000`
 - Swagger docs: `http://127.0.0.1:5000/apidocs`
 
+## Feature tests
+
+From the repository root, after installing backend requirements:
+
+```bash
+pip install pytest
+pytest tests
+```
+
+These tests cover placeholder building and fake habata assignment, map catalog fields, and Open-Meteo weather handling. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored.
+
 ## Local admin account
 
 Public registration cannot create an admin. For local testing, seed one from the environment. No default admin password is stored in source.
@@ -52,12 +63,17 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - JWT authentication
 - Admin-only routes return 403 for buyer and seller accounts
 - Admin review: list all requests, approve, reject with a reason, assign schedule and resources
+- Admin-only building and habata assignment from a catalog. Placeholder buildings and fake habata names/phones are seeded on startup
+- Unavailable buildings and habata teams cannot be assigned. Completing a request frees those catalog rows
+- Map of Bir El Kassaa with numbered placeholder buildings, using OpenStreetMap tiles and Leaflet
+- Open-Meteo forecast for the visit date, shown to the admin and the request owner
 - Admin status updates: scheduled → in_progress → completed
 - Request owner can cancel a request only while it is still submitted
 - Schedule conflict: two scheduled requests cannot share the same date, time slot, and location when a location is set (409)
 - In-app notifications when a request is approved, rejected, scheduled, started, completed, or cancelled
 - Authenticated list of the current user's notifications, and mark one as read
-- Swagger documentation, including admin, cancel, and notification endpoints
+- Swagger documentation, including admin, cancel, notification, catalog, and weather endpoints
+- Automated feature tests under `tests/` for catalog assignment, map data, and weather
 - Browser frontend in `frontend/`, served locally and calling this API
 - Local Docker files for the API and frontend
 - Deployment configuration prepared for a later host
@@ -74,9 +90,23 @@ All routes require a JWT with role `admin`.
 | GET | `/api/admin/requests/<id>` | Get any request |
 | POST | `/api/admin/requests/<id>/approve` | Approve a submitted request |
 | POST | `/api/admin/requests/<id>/reject` | Reject a submitted request; body requires `reason` |
-| POST | `/api/admin/requests/<id>/assign` | Assign date, time slot, location or container, and habata team. Returns 409 if another scheduled request already uses the same date, time slot, and location |
+| POST | `/api/admin/requests/<id>/assign` | Assign date, time slot, and either catalog `building_id` / `habata_id` or the older free-text location and habata strings. Returns 409 if another scheduled request already uses the same date, time slot, and location, or if the chosen building or habata is unavailable |
 | POST | `/api/admin/requests/<id>/start` | Move a `scheduled` request to `in_progress` |
-| POST | `/api/admin/requests/<id>/complete` | Move an `in_progress` request to `completed` |
+| POST | `/api/admin/requests/<id>/complete` | Move an `in_progress` request to `completed` and free any held catalog building and habata |
+| GET | `/api/admin/buildings` | List placeholder buildings, positions, and availability |
+
+## Building, habata, map, and weather endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/buildings` | Authenticated list of placeholder buildings with number, position, and availability |
+| GET | `/api/habata` | Admin-only list of fake habata teams and availability |
+| GET | `/api/requests/<id>/weather` | Owner or admin forecast for the assigned date, or the expected date if none is assigned |
+| GET | `/api/weather?date=YYYY-MM-DD` | Authenticated forecast for one date |
+
+Compatibility rule for existing clients: `POST /api/admin/requests/<id>/assign` still accepts `assigned_location` and `assigned_habata_team` as free text. Catalog occupancy applies only when `building_id` or `habata_id` is sent.
+
+Placeholder and fake-data assumption: building numbers `P-01` to `P-06`, their map positions, and habata names/phones are editable student placeholders. They are not official Bir El Kassaa buildings, positions, or contacts. The map opens on an approximate Bir El Kassaa center, not an official building position.
 
 ## Request cancel
 
@@ -112,6 +142,11 @@ These rules are **assumptions** for the student MVP. They are not confirmed Bir 
 11. The request owner can cancel only while the request is still `submitted`. Cancel sets status to `cancelled`.
 12. Two `scheduled` requests cannot share the same `assigned_date`, `assigned_time_slot`, and `assigned_location` when a location is set. Assign returns 409 on that conflict. Requests without a location are not checked for this uniqueness. A request that is no longer `scheduled` is not treated as occupying the slot.
 13. Date, time slot, and location are compared after trimming whitespace. An empty location is treated as unset.
+14. Buyers and sellers do not choose a building or habata team. An admin assigns those from availability. This assignment rule is still a student assumption.
+15. A catalog building or habata team is held from assign until the request is completed. Completing frees both. Re-assigning to a different catalog row frees the previous row. This hold-until-complete rule is a student assumption.
+16. Existing free-text assign payloads remain valid so older clients keep working. Catalog checks run only when `building_id` or `habata_id` is present.
+17. Building numbers and map positions are placeholders. Habata names and phone numbers are fake. None of these values were confirmed with the market.
+18. Weather comes from Open-Meteo for the scheduled date when one exists, otherwise the expected date. If Open-Meteo fails or the date is outside the forecast window, the API returns a clear unavailable message and the rest of the workflow continues.
 
 ## Notification assumptions (MVP)
 
@@ -121,7 +156,7 @@ These notification rules are also **assumptions**. They are not confirmed market
 2. A notification is created only after a successful admin approve, reject, schedule (assign), start, or complete, and after a successful owner cancel. Failed actions do not create a notification.
 3. The recipient is the logistics request owner (`user_id` on the request).
 4. Re-assigning an already `scheduled` request creates another notification, matching the existing assign endpoint, which allows schedule updates.
-5. Notification text is generated by the API. For rejection, the stored message includes the rejection reason. For scheduling, it includes the assigned date and time slot, plus location and habata team when those fields are set.
+5. Notification text is generated by the API. For rejection, the stored message includes the rejection reason. For scheduling, it includes the assigned date and time slot, plus location, building number, and habata team when those fields are set.
 6. New notifications start unread (`is_read` is false).
 7. `POST /api/notifications/<id>/read` is idempotent: marking an already-read notification succeeds.
 8. A user who tries to mark another user's notification as read receives 404, matching the existing request-read rule that hides another user's resource.
@@ -214,7 +249,7 @@ Environment variable names for a later API host:
 
 ## Next Steps
 
-- Validate the review, scheduling, habata, status, cancel, and notification workflow with the market
+- Validate the review, scheduling, building, habata, map positions, status, cancel, and notification workflow with the market
 - Add Flask-Migrate revisions before a hosted schema change, if `create_all()` is no longer enough
 - Deploy the API and a hosted PostgreSQL database when access is ready
 - Publish the frontend on a static host that can call the API
@@ -235,12 +270,16 @@ backend/
 ├── models/
 │   ├── user.py
 │   ├── logistics_request.py
-│   └── notification.py
+│   ├── notification.py
+│   ├── building.py
+│   └── habata.py
 ├── resources/
 │   ├── auth.py
 │   ├── requests.py
 │   ├── admin.py
-│   └── notifications.py
+│   ├── notifications.py
+│   ├── catalog.py
+│   └── weather.py
 ├── instance/
 │   └── .gitkeep
 ├── auth_utils.py

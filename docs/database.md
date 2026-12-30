@@ -61,11 +61,41 @@ A later hosted database can keep using `create_all()` for this student MVP, or a
 | `expected_date`, `preferred_time_slot` | User preference |
 | `vehicle_plate`, `vehicle_type` | Optional |
 | `assigned_date`, `assigned_time_slot` | Admin schedule |
-| `assigned_location` | Location or container |
+| `assigned_location` | Location or container; catalog assign stores a placeholder building label here |
 | `assigned_habata_team` | Handling team; market meaning still unconfirmed |
+| `assigned_building_id` | Optional foreign key to `buildings.id` |
+| `assigned_habata_id` | Optional foreign key to `habata_teams.id` |
 | `status` | Workflow status, indexed |
 | `admin_notes`, `rejection_reason` | Admin text |
 | `created_at`, `updated_at` | UTC timestamps |
+
+### `buildings`
+
+Placeholder catalog. Numbers and coordinates are not official Bir El Kassaa data.
+
+| Column | Notes |
+| --- | --- |
+| `id` | Primary key |
+| `name` | Display name |
+| `phone` | Placeholder phone |
+| `building` | Unique placeholder number such as `P-01` |
+| `available` | False while a scheduled or in-progress request holds the building |
+| `latitude`, `longitude` | Editable placeholder map position |
+| `is_placeholder` | True for seeded rows |
+
+### `habata_teams`
+
+Fake handling-team catalog. Names and phones are not real contacts.
+
+| Column | Notes |
+| --- | --- |
+| `id` | Primary key |
+| `name` | Fake team name |
+| `phone` | Fake phone |
+| `building` | Placeholder building number |
+| `building_id` | Optional foreign key to `buildings.id` |
+| `available` | False while a scheduled or in-progress request holds the team |
+| `is_fake` | True for seeded rows |
 
 ### `notifications`
 
@@ -83,3 +113,5 @@ A later hosted database can keep using `create_all()` for this student MVP, or a
 - One user has many logistics requests.
 - One user has many notifications.
 - One logistics request has many notifications.
+- One logistics request may point at one building and one habata team.
+- One building may be the home building of many habata teams.
