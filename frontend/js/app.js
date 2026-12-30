@@ -715,6 +715,7 @@
           <h2>${item.status === "scheduled" ? "Update schedule" : "Assign schedule"}</h2>
           <p class="muted">A date and time slot are required. Choose an available placeholder building and a fake habata team. Buyers and sellers do not choose these. Building numbers are placeholders, not official Bir El Kassaa data.</p>
           <div id="assign-alert"></div>
+          <div id="holiday-warning"></div>
           <div id="availability-summary" class="muted">Loading availability…</div>
           <form id="assign-form" class="form-grid" novalidate>
             <div>
@@ -831,6 +832,28 @@
         document.getElementById("assign-custom-wrap").hidden = slotSelect.value !== "__custom";
       };
       fillAssignCatalogs(item);
+      const dateInput = document.getElementById("assigned_date");
+      const refreshHolidayWarning = async () => {
+        const box = document.getElementById("holiday-warning");
+        if (!box || !dateInput || !dateInput.value) return;
+        try {
+          const holiday = await API.checkHoliday(dateInput.value);
+          if (holiday.is_public_holiday) {
+            box.innerHTML = `<div class="alert conflict">${escapeHtml(holiday.message)}</div>`;
+          } else if (holiday.available === false) {
+            box.innerHTML = `<div class="alert info">${escapeHtml(holiday.message || "The public holiday calendar could not be loaded. Scheduling still works.")}</div>`;
+          } else {
+            box.innerHTML = "";
+          }
+        } catch (err) {
+          if (handleAuthError(err)) return;
+          box.innerHTML = `<div class="alert info">The public holiday calendar could not be loaded. Scheduling still works.</div>`;
+        }
+      };
+      if (dateInput) {
+        dateInput.onchange = refreshHolidayWarning;
+        refreshHolidayWarning();
+      }
       assignForm.onsubmit = async (event) => {
         event.preventDefault();
         const assigned_date = requireValue("assigned_date", "Assigned date");
@@ -859,8 +882,12 @@
         const btn = document.getElementById("assign-btn");
         btn.disabled = true;
         try {
-          await API.assignRequest(item.id, payload);
-          setFlash("success", "Schedule saved. The request is now scheduled.");
+          const saved = await API.assignRequest(item.id, payload);
+          if (saved.warning) {
+            setFlash("success", "Schedule saved. " + saved.warning);
+          } else {
+            setFlash("success", "Schedule saved. The request is now scheduled.");
+          }
           render();
         } catch (err) {
           if (handleAuthError(err)) return;

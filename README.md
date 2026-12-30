@@ -67,13 +67,14 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - Unavailable buildings and habata teams cannot be assigned. Completing a request frees those catalog rows
 - Map of Bir El Kassaa with numbered placeholder buildings, using OpenStreetMap tiles and Leaflet
 - Open-Meteo forecast for the visit date, shown to the admin and the request owner
+- Tunisian public holiday warning from Nager.Date when an admin chooses a holiday date. Scheduling is not blocked
 - Admin status updates: scheduled → in_progress → completed
 - Request owner can cancel a request only while it is still submitted
 - Schedule conflict: two scheduled requests cannot share the same date, time slot, and location when a location is set (409)
 - In-app notifications when a request is approved, rejected, scheduled, started, completed, or cancelled
 - Authenticated list of the current user's notifications, and mark one as read
-- Swagger documentation, including admin, cancel, notification, catalog, and weather endpoints
-- Automated feature tests under `tests/` for catalog assignment, map data, and weather
+- Swagger documentation, including admin, cancel, notification, catalog, weather, and holiday endpoints
+- Automated feature tests under `tests/` for catalog assignment, map data, weather, and holiday warnings
 - Browser frontend in `frontend/`, served locally and calling this API
 - Local Docker files for the API and frontend
 - Deployment configuration prepared for a later host
@@ -94,6 +95,7 @@ All routes require a JWT with role `admin`.
 | POST | `/api/admin/requests/<id>/start` | Move a `scheduled` request to `in_progress` |
 | POST | `/api/admin/requests/<id>/complete` | Move an `in_progress` request to `completed` and free any held catalog building and habata |
 | GET | `/api/admin/buildings` | List placeholder buildings, positions, and availability |
+| GET | `/api/admin/holidays?date=YYYY-MM-DD` | Warn when the date is a Tunisian public holiday. Does not block scheduling |
 
 ## Building, habata, map, and weather endpoints
 
@@ -147,6 +149,8 @@ These rules are **assumptions** for the student MVP. They are not confirmed Bir 
 16. Existing free-text assign payloads remain valid so older clients keep working. Catalog checks run only when `building_id` or `habata_id` is present.
 17. Building numbers and map positions are placeholders. Habata names and phone numbers are fake. None of these values were confirmed with the market.
 18. Weather comes from Open-Meteo for the scheduled date when one exists, otherwise the expected date. If Open-Meteo fails or the date is outside the forecast window, the API returns a clear unavailable message and the rest of the workflow continues.
+19. When an admin chooses a Tunisian public holiday, the API and admin form warn and name the holiday. Scheduling is still allowed. This warning does not claim that Bir El Kassaa is closed. That market rule is not confirmed.
+20. If the public holiday calendar cannot be loaded, the admin sees a clear message and scheduling still works.
 
 ## Notification assumptions (MVP)
 

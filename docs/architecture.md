@@ -13,10 +13,12 @@ flowchart LR
   DB[("SQLite locally\nPostgreSQL later")]
   OSM["OpenStreetMap tiles"]
   Weather["Open-Meteo forecast"]
+  Holidays["Nager.Date Tunisia holidays"]
   Browser -->|"HTTP JSON\nAuthorization Bearer"| API
   Browser -->|"Leaflet tiles"| OSM
   API -->|"SQLAlchemy"| DB
   API -->|"HTTPS forecast\nno API key"| Weather
+  API -->|"HTTPS holiday list\nno API key"| Holidays
 ```
 
 ## Local processes
@@ -41,6 +43,7 @@ flowchart TB
   Notes["resources/notifications.py"]
   Catalog["resources/catalog.py"]
   WeatherApi["resources/weather.py"]
+  HolidayApi["resources/holidays.py"]
   Models["models/\nUser, LogisticsRequest, Notification, Building, Habata"]
   App --> Auth
   App --> Requests
@@ -48,12 +51,14 @@ flowchart TB
   App --> Notes
   App --> Catalog
   App --> WeatherApi
+  App --> HolidayApi
   Auth --> Models
   Requests --> Models
   Admin --> Models
   Notes --> Models
   Catalog --> Models
   WeatherApi --> Models
+  Admin --> HolidayApi
 ```
 
 ## Request flow

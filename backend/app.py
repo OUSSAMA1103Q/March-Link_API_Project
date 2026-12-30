@@ -94,6 +94,7 @@ def create_app():
     from resources.notifications import notifications_bp
     from resources.catalog import catalog_bp
     from resources.weather import weather_bp
+    from resources.holidays import holidays_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(requests_bp, url_prefix="/api/requests")
@@ -101,6 +102,7 @@ def create_app():
     app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
     app.register_blueprint(catalog_bp, url_prefix="/api")
     app.register_blueprint(weather_bp, url_prefix="/api")
+    app.register_blueprint(holidays_bp, url_prefix="/api/admin")
 
     @app.cli.command("seed-admin")
     def seed_admin_command():

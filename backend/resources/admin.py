@@ -17,6 +17,7 @@ from assignment import (
 from auth_utils import admin_required
 from db import db
 from models.logistics_request import LogisticsRequest
+from holidays import check_tunisia_holiday
 from notify_utils import notify_request_owner
 
 admin_bp = Blueprint("admin", __name__)
@@ -309,6 +310,11 @@ def assign_request(request_id):
       Catalog assignment: send building_id and/or habata_id. Those rows
       must be available. An unavailable building or habata returns 409.
       Buyers and sellers cannot choose a building.
+      If the assigned date is a Tunisian public holiday, the response
+      still succeeds and includes a warning that names the holiday.
+      Scheduling is not blocked, and the warning does not claim the
+      market is closed. If the holiday calendar cannot be loaded, the
+      assign still succeeds and the response includes a clear message.
     security:
       - Bearer: []
     parameters:
@@ -485,10 +491,17 @@ def assign_request(request_id):
     )
     db.session.commit()
 
-    return jsonify({
+    holiday = check_tunisia_holiday(assigned_date)
+    payload = {
         "message": "Logistics request scheduled",
         "request": logistics_request.to_dict(),
-    }), 200
+        "holiday_warning": holiday,
+    }
+    if holiday.get("is_public_holiday") and holiday.get("message"):
+        payload["warning"] = holiday["message"]
+    elif holiday.get("available") is False and holiday.get("message"):
+        payload["warning"] = holiday["message"]
+    return jsonify(payload), 200
 
 
 @admin_bp.route("/requests/<int:request_id>/start", methods=["POST"])

@@ -123,6 +123,8 @@
     listAdminBuildings: () => request("/api/admin/buildings"),
     listHabata: () => request("/api/habata"),
     getRequestWeather: (id) => request("/api/requests/" + id + "/weather"),
+    checkHoliday: (dateValue) =>
+      request("/api/admin/holidays?date=" + encodeURIComponent(dateValue)),
     listNotifications: () => request("/api/notifications"),
     markNotificationRead: (id) =>
       request("/api/notifications/" + id + "/read", { method: "POST", body: {} }),
