@@ -1,0 +1,41 @@
+# MarchéLink frontend
+
+This folder is the browser app for MarchéLink. It calls the real Flask API. It does not use hardcoded demonstration records.
+
+## Open it locally
+
+1. Start the API from `backend/` on port 5000 (see the project README).
+2. From this `frontend/` folder:
+
+```bash
+python3 serve.py
+```
+
+3. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
+
+If the API is on another address, open:
+
+```
+http://127.0.0.1:8080/?api=http://127.0.0.1:5000
+```
+
+## Docker local run
+
+From the project root:
+
+```bash
+docker compose up --build
+```
+
+That starts the API on port 5000 and this frontend on port 8080. Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Docker here is a local run only. It does not deploy the app.
+
+You can also run only the API in Docker and keep this `serve.py` process on the host.
+
+## Who can do what
+
+- Buyers and sellers register, log in, send requests, cancel a request that is still waiting for review, and read notifications.
+- Admins review requests, assign a schedule, use the daily board, and start or complete a visit.
+
+Public registration cannot create an admin. Seed a local admin from `backend/.env` as described in the project README.
+
+Workflow labels in the interface are student MVP assumptions. They are not confirmed Bir El Kassaa market rules.

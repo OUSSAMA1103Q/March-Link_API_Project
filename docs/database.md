@@ -1,0 +1,85 @@
+# MarchéLink database
+
+The API stores data with SQLAlchemy. Local development uses SQLite. PostgreSQL is the intended hosted database, including Neon later.
+
+## Local SQLite path
+
+Default `DATABASE_URL`:
+
+```text
+sqlite:///marchelink.db
+```
+
+Flask-SQLAlchemy stores that relative file at `backend/instance/marchelink.db`. On startup the API creates `backend/instance/` if needed, then runs `db.create_all()`. A clean local start does not need a migrations folder.
+
+The older example value `sqlite:///instance/marchelink.db` is rewritten to `sqlite:///marchelink.db` so it still lands in `backend/instance/`.
+
+`create_all()` creates missing tables. It does not rewrite columns on tables that already exist.
+
+## PostgreSQL
+
+Set `DATABASE_URL` to a PostgreSQL URL, for example:
+
+```text
+postgresql://username:password@host:5432/marchelink
+```
+
+`psycopg2-binary` is already in `backend/requirements.txt`. If a host provides `postgres://` or `postgresql://`, the API rewrites the URL to `postgresql+psycopg2://` before connecting, because that is the installed driver.
+
+The same models and `db.create_all()` path are used for SQLite and PostgreSQL.
+
+## Migrations
+
+Flask-Migrate is installed and `migrate.init_app(app, db)` runs. There is no `migrations/` revision folder. Explicit Alembic revisions were not required for a clean local start, because `create_all()` already creates the current tables.
+
+A later hosted database can keep using `create_all()` for this student MVP, or add Flask-Migrate revisions before a schema change. Until those revisions exist, do not treat `flask db upgrade` as the local start path.
+
+## Tables
+
+### `users`
+
+| Column | Notes |
+| --- | --- |
+| `id` | Primary key |
+| `full_name` | Required |
+| `email` | Unique, indexed |
+| `phone` | Optional |
+| `password_hash` | Hash only; raw passwords are not stored |
+| `role` | `buyer`, `seller`, or `admin` |
+| `is_active` | Login refused when false |
+| `created_at` | UTC timestamp |
+
+### `logistics_requests`
+
+| Column | Notes |
+| --- | --- |
+| `id` | Primary key |
+| `request_code` | Unique public code |
+| `user_id` | Foreign key to `users.id` |
+| `operation_type` | `bring` or `collect` |
+| `product_name`, `quantity`, `unit` | Requested goods |
+| `expected_date`, `preferred_time_slot` | User preference |
+| `vehicle_plate`, `vehicle_type` | Optional |
+| `assigned_date`, `assigned_time_slot` | Admin schedule |
+| `assigned_location` | Location or container |
+| `assigned_habata_team` | Handling team; market meaning still unconfirmed |
+| `status` | Workflow status, indexed |
+| `admin_notes`, `rejection_reason` | Admin text |
+| `created_at`, `updated_at` | UTC timestamps |
+
+### `notifications`
+
+| Column | Notes |
+| --- | --- |
+| `id` | Primary key |
+| `user_id` | Foreign key to `users.id`, indexed |
+| `request_id` | Foreign key to `logistics_requests.id`, indexed |
+| `message` | API-generated text |
+| `is_read` | Starts false |
+| `created_at` | UTC timestamp |
+
+## Relationships
+
+- One user has many logistics requests.
+- One user has many notifications.
+- One logistics request has many notifications.

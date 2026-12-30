@@ -1,0 +1,266 @@
+# MarchéLink – Wholesale Market Logistics Coordination API
+
+Initial target: Bir El Kassaa Wholesale Market, Tunisia
+
+## Quick Start
+
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+# Fill SECRET_KEY and JWT_SECRET_KEY with your own local values.
+# SQLite is the default local database. Edit DATABASE_URL only if you use PostgreSQL.
+```
+
+From the repository root you can also run `pip install -r requirements.txt`.
+
+Start the API from the `backend` folder:
+
+```bash
+flask run
+```
+
+On startup the API creates `backend/instance/` if needed, then creates missing tables with `db.create_all()`. The default SQLite file is `backend/instance/marchelink.db`. That is the local SQLite path. There is no migrations folder. Flask-Migrate is installed for a later explicit migration setup, but local start does not use `flask db upgrade`.
+
+- API base: `http://127.0.0.1:5000`
+- Swagger docs: `http://127.0.0.1:5000/apidocs`
+
+## Local admin account
+
+Public registration cannot create an admin. For local testing, seed one from the environment. No default admin password is stored in source.
+
+```bash
+# In backend/.env, set your own values:
+# ADMIN_EMAIL=admin@example.com
+# ADMIN_PASSWORD=choose-a-local-password
+# ADMIN_FULL_NAME=Local Admin
+
+flask seed-admin
+```
+
+If `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set, startup also creates or updates that admin. Password must be at least 8 characters.
+
+Keep `backend/.env` private. It is gitignored and must stay out of any downloadable package. `backend/.env.example` leaves secrets blank.
+
+## Current Status
+
+- User registration, login, and `/me` endpoint
+- Public registration accepts only `buyer` or `seller`; `admin` is rejected
+- Create, list, and get logistics requests (authenticated; admins can read any request)
+- JWT authentication
+- Admin-only routes return 403 for buyer and seller accounts
+- Admin review: list all requests, approve, reject with a reason, assign schedule and resources
+- Admin status updates: scheduled → in_progress → completed
+- Request owner can cancel a request only while it is still submitted
+- Schedule conflict: two scheduled requests cannot share the same date, time slot, and location when a location is set (409)
+- In-app notifications when a request is approved, rejected, scheduled, started, completed, or cancelled
+- Authenticated list of the current user's notifications, and mark one as read
+- Swagger documentation, including admin, cancel, and notification endpoints
+- Browser frontend in `frontend/`, served locally and calling this API
+- Local Docker files for the API and frontend
+- Deployment configuration prepared for a later host
+
+See `PROJECT_STATUS.md` for what is done and what is still unfinished. Nothing in this repository is a live deploy.
+
+## Admin endpoints
+
+All routes require a JWT with role `admin`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/admin/requests` | List all logistics requests; optional `?status=` filter |
+| GET | `/api/admin/requests/<id>` | Get any request |
+| POST | `/api/admin/requests/<id>/approve` | Approve a submitted request |
+| POST | `/api/admin/requests/<id>/reject` | Reject a submitted request; body requires `reason` |
+| POST | `/api/admin/requests/<id>/assign` | Assign date, time slot, location or container, and habata team. Returns 409 if another scheduled request already uses the same date, time slot, and location |
+| POST | `/api/admin/requests/<id>/start` | Move a `scheduled` request to `in_progress` |
+| POST | `/api/admin/requests/<id>/complete` | Move an `in_progress` request to `completed` |
+
+## Request cancel
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/api/requests/<id>/cancel` | Owner cancels a `submitted` request. Other users receive 404. Later statuses return 400 |
+
+## Notification endpoints
+
+All routes require a JWT. Each user can list and mark only their own notifications.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/notifications` | List the current user's notifications, newest first |
+| POST | `/api/notifications/<id>/read` | Mark one of the current user's notifications as read |
+
+A notification stores `user_id`, `request_id`, `message`, `is_read`, and `created_at`.
+
+## Workflow assumptions (MVP)
+
+These rules are **assumptions** for the student MVP. They are not confirmed Bir El Kassaa market rules. Who submits requests, who assigns slots, and what "habata" means still need validation with the market.
+
+1. Public users may register only as `buyer` or `seller`.
+2. New logistics requests start as `submitted`.
+3. A `submitted` request can be approved (`approved`) or rejected (`rejected`).
+4. Rejection requires a reason, stored in `rejection_reason`.
+5. An `approved` request can be scheduled when `assigned_date` and `assigned_time_slot` are set. Location or container (`assigned_location`) and habata team (`assigned_habata_team`) can be assigned in the same call.
+6. After a successful assign, status becomes `scheduled`.
+7. A `rejected` request cannot be scheduled.
+8. Existing model status names are kept: `submitted`, `under_review`, `approved`, `scheduled`, `in_progress`, `completed`, `rejected`, `cancelled`. This MVP does not use `under_review`.
+9. Buyer and seller accounts can still create and list their own requests, matching the starter API.
+10. An admin can move a `scheduled` request to `in_progress`, then to `completed`. A buyer or seller cannot. A `rejected` or `cancelled` request cannot enter those states. Completing also requires the request to already be `in_progress`.
+11. The request owner can cancel only while the request is still `submitted`. Cancel sets status to `cancelled`.
+12. Two `scheduled` requests cannot share the same `assigned_date`, `assigned_time_slot`, and `assigned_location` when a location is set. Assign returns 409 on that conflict. Requests without a location are not checked for this uniqueness. A request that is no longer `scheduled` is not treated as occupying the slot.
+13. Date, time slot, and location are compared after trimming whitespace. An empty location is treated as unset.
+
+## Notification assumptions (MVP)
+
+These notification rules are also **assumptions**. They are not confirmed market communication rules.
+
+1. Notifications are in-app records only. Email, SMS, and push are out of scope.
+2. A notification is created only after a successful admin approve, reject, schedule (assign), start, or complete, and after a successful owner cancel. Failed actions do not create a notification.
+3. The recipient is the logistics request owner (`user_id` on the request).
+4. Re-assigning an already `scheduled` request creates another notification, matching the existing assign endpoint, which allows schedule updates.
+5. Notification text is generated by the API. For rejection, the stored message includes the rejection reason. For scheduling, it includes the assigned date and time slot, plus location and habata team when those fields are set.
+6. New notifications start unread (`is_read` is false).
+7. `POST /api/notifications/<id>/read` is idempotent: marking an already-read notification succeeds.
+8. A user who tries to mark another user's notification as read receives 404, matching the existing request-read rule that hides another user's resource.
+9. Admins see only their own notifications through `/api/notifications`. There is no admin inbox of every user's notices in this slice.
+10. Tables are created with `db.create_all()` on startup so SQLite local runs work without a migrations folder. `create_all()` creates missing tables; it does not rewrite existing tables.
+
+## Frontend
+
+The browser app lives in `frontend/`. It calls the real API. It does not use hardcoded demonstration records.
+
+Start the API on port 5000, then:
+
+```bash
+cd frontend
+python3 serve.py
+```
+
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080). Buyers and sellers register on that page. A local admin must be seeded from `backend/.env` as described above.
+
+If the API is not on port 5000:
+
+```text
+http://127.0.0.1:8080/?api=http://127.0.0.1:5000
+```
+
+## Docker local run
+
+Docker is for a local container run. It does not deploy the app.
+
+```bash
+cp backend/.env.example backend/.env
+# Fill SECRET_KEY and JWT_SECRET_KEY. The default SQLite URL can stay
+# DATABASE_URL=sqlite:///marchelink.db
+# Inside the container that file is stored at /app/instance/marchelink.db.
+
+docker compose up --build
+```
+
+Then open:
+
+- API: [http://127.0.0.1:5000](http://127.0.0.1:5000)
+- Frontend: [http://127.0.0.1:8080](http://127.0.0.1:8080)
+
+The frontend container serves the static files. The page still calls the API at `http://127.0.0.1:5000` from the browser.
+
+Without Compose, the API image alone:
+
+```bash
+cd backend
+docker build -t marchelink-api .
+docker run --rm -p 5000:5000 --env-file .env marchelink-api
+```
+
+Then start the frontend on the host with `python3 serve.py` from `frontend/`.
+
+## PostgreSQL locally
+
+Set `DATABASE_URL` in `backend/.env` to a PostgreSQL URL and start the API as usual. `psycopg2-binary` is already listed in `backend/requirements.txt`.
+
+Optional local Compose Postgres:
+
+```bash
+export POSTGRES_PASSWORD='choose-a-local-password'
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+```
+
+Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-local-password@db:5432/marchelink`. Do not commit the password.
+
+## Database and diagrams
+
+- Database notes: `docs/database.md`
+- Architecture: `docs/architecture.md`
+- Class diagram: `docs/class-diagram.md`
+- Later deploy names: `docs/deployment.md`
+
+## Deployment preparation
+
+`Procfile`, `render.yaml`, and `docs/deployment.md` name the later host settings. Secret values are not stored in those files. This project has not been deployed to Render, Neon, GitHub Pages, or any other host.
+
+Environment variable names for a later API host:
+
+- `SECRET_KEY`
+- `JWT_SECRET_KEY`
+- `DATABASE_URL`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `ADMIN_FULL_NAME`
+- `FLASK_APP`
+- `PORT`
+
+## Next Steps
+
+- Validate the review, scheduling, habata, status, cancel, and notification workflow with the market
+- Add Flask-Migrate revisions before a hosted schema change, if `create_all()` is no longer enough
+- Deploy the API and a hosted PostgreSQL database when access is ready
+- Publish the frontend on a static host that can call the API
+
+## Project Structure
+
+```
+frontend/
+├── index.html
+├── css/app.css
+├── js/
+│   ├── config.js
+│   ├── api.js
+│   └── app.js
+├── serve.py
+└── README.md
+backend/
+├── models/
+│   ├── user.py
+│   ├── logistics_request.py
+│   └── notification.py
+├── resources/
+│   ├── auth.py
+│   ├── requests.py
+│   ├── admin.py
+│   └── notifications.py
+├── instance/
+│   └── .gitkeep
+├── auth_utils.py
+├── notify_utils.py
+├── seed_admin.py
+├── app.py
+├── db.py
+├── requirements.txt
+├── Dockerfile
+├── .dockerignore
+└── .env.example
+docs/
+├── architecture.md
+├── class-diagram.md
+├── database.md
+└── deployment.md
+docker-compose.yml
+docker-compose.postgres.yml
+Procfile
+render.yaml
+requirements.txt
+PROJECT_STATUS.md
+```

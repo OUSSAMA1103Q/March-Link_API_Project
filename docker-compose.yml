@@ -1,0 +1,39 @@
+# Local containers only. This file does not deploy to Render, Neon, or any host.
+# From the project root, after copying backend/.env.example to backend/.env:
+#   docker compose up --build
+#
+# API:      http://127.0.0.1:5000
+# Frontend: http://127.0.0.1:8080
+#
+# Optional local PostgreSQL uses docker-compose.postgres.yml:
+#   export POSTGRES_PASSWORD='choose-a-local-password'
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build
+
+services:
+  api:
+    build: ./backend
+    ports:
+      - "5000:5000"
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      PORT: "5000"
+    volumes:
+      - marchelink-sqlite:/app/instance
+    restart: unless-stopped
+
+  frontend:
+    image: python:3.11-slim
+    working_dir: /frontend
+    volumes:
+      - ./frontend:/frontend:ro
+    command: ["python", "serve.py", "--host", "0.0.0.0", "--port", "8080"]
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  marchelink-sqlite:

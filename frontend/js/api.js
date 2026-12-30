@@ -1,0 +1,126 @@
+(function () {
+  const TOKEN_KEY = "marchelink_token";
+  const USER_KEY = "marchelink_user";
+
+  function apiBase() {
+    return window.MARCHE_LINK.API_BASE;
+  }
+
+  function getToken() {
+    return localStorage.getItem(TOKEN_KEY);
+  }
+
+  function getStoredUser() {
+    try {
+      return JSON.parse(localStorage.getItem(USER_KEY) || "null");
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function saveSession(token, user) {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  }
+
+  function clearSession() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  }
+
+  function messageFromBody(body, fallback) {
+    if (!body || typeof body !== "object") return fallback;
+    return body.message || body.msg || body.error || fallback;
+  }
+
+  async function request(path, options) {
+    const opts = options || {};
+    const headers = Object.assign({ Accept: "application/json" }, opts.headers || {});
+    if (opts.body !== undefined && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+    const token = getToken();
+    if (token && opts.auth !== false) {
+      headers.Authorization = "Bearer " + token;
+    }
+
+    let response;
+    try {
+      response = await fetch(apiBase() + path, {
+        method: opts.method || "GET",
+        headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (_err) {
+      const error = new Error(
+        "Cannot reach the MarchéLink API at " + apiBase() + ". Start the backend, then refresh."
+      );
+      error.status = 0;
+      throw error;
+    }
+
+    let body = null;
+    const text = await response.text();
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch (_err) {
+        body = { message: text };
+      }
+    }
+
+    // Flask-JWT-Extended returns 401 for a missing/expired token and 422 for a malformed token.
+    if ((response.status === 401 || response.status === 422) && opts.auth !== false) {
+      clearSession();
+      const error = new Error(
+        "Your session is invalid or has expired. Please log in again."
+      );
+      error.status = response.status;
+      error.body = body;
+      error.authExpired = true;
+      throw error;
+    }
+
+    if (!response.ok) {
+      const error = new Error(messageFromBody(body, "The request could not be completed."));
+      error.status = response.status;
+      error.body = body;
+      throw error;
+    }
+
+    return body;
+  }
+
+  window.MarcheLinkAPI = {
+    getToken,
+    getStoredUser,
+    saveSession,
+    clearSession,
+    request,
+    health: () => request("/", { auth: false }),
+    register: (payload) => request("/api/auth/register", { method: "POST", body: payload, auth: false }),
+    login: (payload) => request("/api/auth/login", { method: "POST", body: payload, auth: false }),
+    me: () => request("/api/auth/me"),
+    createRequest: (payload) => request("/api/requests", { method: "POST", body: payload }),
+    listMyRequests: () => request("/api/requests"),
+    getRequest: (id) => request("/api/requests/" + id),
+    cancelRequest: (id) => request("/api/requests/" + id + "/cancel", { method: "POST", body: {} }),
+    listAdminRequests: (status) => {
+      const query = status ? "?status=" + encodeURIComponent(status) : "";
+      return request("/api/admin/requests" + query);
+    },
+    getAdminRequest: (id) => request("/api/admin/requests/" + id),
+    approveRequest: (id, payload) =>
+      request("/api/admin/requests/" + id + "/approve", { method: "POST", body: payload || {} }),
+    rejectRequest: (id, payload) =>
+      request("/api/admin/requests/" + id + "/reject", { method: "POST", body: payload }),
+    assignRequest: (id, payload) =>
+      request("/api/admin/requests/" + id + "/assign", { method: "POST", body: payload }),
+    startRequest: (id) => request("/api/admin/requests/" + id + "/start", { method: "POST", body: {} }),
+    completeRequest: (id) =>
+      request("/api/admin/requests/" + id + "/complete", { method: "POST", body: {} }),
+    listNotifications: () => request("/api/notifications"),
+    markNotificationRead: (id) =>
+      request("/api/notifications/" + id + "/read", { method: "POST", body: {} }),
+  };
+})();

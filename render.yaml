@@ -1,0 +1,26 @@
+# Prepared for a later Render deploy. This file does not deploy anything by itself.
+# Set secret values in the Render dashboard. Do not commit real secrets.
+services:
+  - type: web
+    name: marchelink-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_FULL_NAME
+        value: Local Admin
+      - key: FLASK_APP
+        value: app.py

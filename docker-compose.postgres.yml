@@ -1,0 +1,24 @@
+# Optional local PostgreSQL overlay. This does not deploy Neon or any host.
+# Set POSTGRES_PASSWORD in the shell. Do not commit that value.
+# Then set DATABASE_URL in backend/.env to:
+#   postgresql://marchelink:YOUR_LOCAL_PASSWORD@db:5432/marchelink
+
+services:
+  api:
+    depends_on:
+      - db
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-marchelink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for local Compose Postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-marchelink}
+    ports:
+      - "5432:5432"
+    volumes:
+      - marchelink-postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  marchelink-postgres:

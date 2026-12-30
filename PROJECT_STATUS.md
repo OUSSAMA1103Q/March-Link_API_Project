@@ -1,0 +1,36 @@
+# MarchéLink project status
+
+Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workflow rules remain assumptions until the market confirms them.
+
+## Done
+
+- Flask API with JWT, Swagger, buyer/seller/admin roles
+- Logistics requests, admin review, schedule assignment, start, complete, cancel
+- Schedule conflict check for date, time slot, and location
+- In-app notifications
+- Postman collection
+- Browser frontend that calls the live API
+- SQLite local development with `db.create_all()` on startup
+- Docker files for a local API container
+- Deployment **configuration** and environment variable names for a later host
+
+## Local run
+
+- API: `http://127.0.0.1:5000`
+- Swagger: `http://127.0.0.1:5000/apidocs`
+- Frontend: `http://127.0.0.1:8080`
+
+See `README.md` for commands.
+
+## Not done
+
+- No Render deploy
+- No Neon or other hosted PostgreSQL
+- No GitHub upload or GitHub Pages publish
+- No Flask-Migrate revision folder; local start uses `create_all()`
+- Market rules, including habata, still need validation
+- Email, SMS, payments, and trading stay outside this MVP
+
+## Secrets
+
+`backend/.env` is local only. It must stay out of git and out of any downloadable package. `backend/.env.example` keeps secret fields blank.

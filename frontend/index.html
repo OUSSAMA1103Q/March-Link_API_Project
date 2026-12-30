@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MarchéLink — Wholesale market logistics</title>
+  <meta name="description" content="MarchéLink helps buyers, sellers, and market staff coordinate bring-and-collect requests at Bir El Kassaa." />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="app">
+    <header class="site-header" id="site-header" hidden>
+      <div class="header-inner">
+        <a class="brand" href="#/dashboard" id="brand-link">
+          <span class="brand-mark" aria-hidden="true">ML</span>
+          <span>
+            <strong>MarchéLink</strong>
+            <small>Bir El Kassaa logistics</small>
+          </span>
+        </a>
+        <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+        <div class="header-user" id="header-user"></div>
+      </div>
+    </header>
+
+    <p class="assumption-banner" id="assumption-banner" hidden>
+      Workflow steps, time slots, locations, and “habata” teams in this app follow the student MVP.
+      They are working assumptions, not confirmed Bir El Kassaa market rules.
+    </p>
+
+    <main id="main" class="page" tabindex="-1">
+      <div class="boot-state" id="boot-state">
+        <p class="loading">Loading MarchéLink…</p>
+      </div>
+    </main>
+  </div>
+
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div class="modal-root" id="modal-root" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

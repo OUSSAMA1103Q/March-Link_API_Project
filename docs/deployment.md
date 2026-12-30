@@ -1,0 +1,67 @@
+# MarchéLink deployment preparation
+
+This document lists the later deploy shape. **Nothing has been deployed.** Render, Neon, GitHub Pages, and any other host were not used in this stage.
+
+## What is ready
+
+- Gunicorn start command for the Flask app
+- `Procfile` and `render.yaml` with environment variable **names** only
+- Docker image for the API
+- Local Compose file for API and frontend, plus an optional Postgres overlay
+- `.env.example` with blank secrets
+- PostgreSQL driver in `backend/requirements.txt`
+
+## Environment variable names
+
+Set values on the host or in a private `backend/.env`. Do not commit secret values.
+
+| Name | Purpose |
+| --- | --- |
+| `SECRET_KEY` | Flask secret |
+| `JWT_SECRET_KEY` | JWT signing secret |
+| `DATABASE_URL` | SQLite locally, PostgreSQL or Neon later |
+| `ADMIN_EMAIL` | Optional admin bootstrap email |
+| `ADMIN_PASSWORD` | Optional admin bootstrap password |
+| `ADMIN_FULL_NAME` | Optional admin display name |
+| `FLASK_APP` | `app.py` |
+| `PORT` | HTTP port; Render sets this |
+| `PYTHON_VERSION` | Render Python runtime pin in `render.yaml` |
+
+Local-only Compose profile names, not production secrets:
+
+| Name | Purpose |
+| --- | --- |
+| `POSTGRES_USER` | Local Compose Postgres user |
+| `POSTGRES_PASSWORD` | Local Compose Postgres password |
+| `POSTGRES_DB` | Local Compose Postgres database name |
+
+## Later API host
+
+A Python host can use:
+
+```text
+root directory: backend
+build: pip install -r requirements.txt
+start: gunicorn --bind 0.0.0.0:$PORT app:app
+```
+
+`render.yaml` records that shape for Render. Applying it is a later step.
+
+## Later database
+
+Neon or another PostgreSQL host should provide `DATABASE_URL`. After the first start, `db.create_all()` creates missing tables. Add Flask-Migrate revisions before a later schema change if the hosted database must be upgraded without relying on `create_all()`.
+
+## Later frontend
+
+The frontend is static HTML, CSS, and JavaScript. It can be served from any static host. The browser must be able to call the API origin. The current local default is `http://127.0.0.1:5000`. A hosted frontend would pass `?api=` or an equivalent config change.
+
+CORS is currently open on the API, which is enough for this MVP and should be reviewed before a public host.
+
+## Still unfinished
+
+- Actual Render deploy
+- Actual Neon database
+- GitHub upload and GitHub Pages
+- Production CORS origin list
+- JWT expiry, which is currently disabled
+- Confirmed Bir El Kassaa workflow rules
