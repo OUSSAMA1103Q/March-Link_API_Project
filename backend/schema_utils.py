@@ -1,7 +1,8 @@
-"""Keep local SQLite tables usable without a migrations folder.
+"""Keep local SQLite tables usable when a start uses db.create_all().
 
 create_all() adds missing tables. It does not add columns to tables that
 already exist, so this helper adds the assignment foreign keys when needed.
+The initial Flask-Migrate revision already includes those columns.
 """
 
 from sqlalchemy import inspect, text

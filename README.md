@@ -23,7 +23,15 @@ Start the API from the `backend` folder:
 flask run
 ```
 
-On startup the API creates `backend/instance/` if needed, then creates missing tables with `db.create_all()`. The default SQLite file is `backend/instance/marchelink.db`. That is the local SQLite path. There is no migrations folder. Flask-Migrate is installed for a later explicit migration setup, but local start does not use `flask db upgrade`.
+On startup the API creates `backend/instance/` if needed, then creates missing tables with `db.create_all()`. The default SQLite file is `backend/instance/marchelink.db`. That is the local SQLite path. A clean local start can still use `db.create_all()`; `flask run` does not require `flask db upgrade`.
+
+`backend/migrations/` holds the initial Flask-Migrate revision for the current schema. On a clean SQLite database that the app has not already created, from `backend/`:
+
+```bash
+flask db upgrade
+```
+
+If the API has already started once, `create_all()` has already created the tables. Keep using `db.create_all()` for ordinary local SQLite starts.
 
 - API base: `http://127.0.0.1:5000`
 - Swagger docs: `http://127.0.0.1:5000/apidocs`
@@ -49,7 +57,7 @@ pip install pytest
 pytest tests
 ```
 
-These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, and the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored.
+These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message and `flask db upgrade` on a clean SQLite database. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored. Duplicate registration now returns `Unable to complete registration` instead of saying that an email is already registered.
 
 ## Local admin account
 
@@ -178,7 +186,7 @@ These notification rules are also **assumptions**. They are not confirmed market
 7. `POST /api/notifications/<id>/read` is idempotent: marking an already-read notification succeeds.
 8. A user who tries to mark another user's notification as read receives 404, matching the existing request-read rule that hides another user's resource.
 9. Admins see only their own notifications through `/api/notifications`. There is no admin inbox of every user's notices in this slice.
-10. Tables are created with `db.create_all()` on startup so SQLite local runs work without a migrations folder. `create_all()` creates missing tables; it does not rewrite existing tables.
+10. Tables are created with `db.create_all()` on startup so SQLite local runs still work. `create_all()` creates missing tables; it does not rewrite existing tables. An initial Flask-Migrate revision can also create the current schema with `flask db upgrade` on a clean database.
 
 ## Frontend
 
@@ -270,7 +278,7 @@ Environment variable names for a later API host:
 ## Next Steps
 
 - Validate the review, scheduling, building, habata, map positions, status, cancel, and notification workflow with the market
-- Add Flask-Migrate revisions before a hosted schema change, if `create_all()` is no longer enough
+- Add later Flask-Migrate revisions when the hosted schema changes
 - Deploy the API and a hosted PostgreSQL database when access is ready
 - Publish the frontend on a static host that can call the API
 
@@ -304,6 +312,7 @@ backend/
 │   └── weather.py
 ├── instance/
 │   └── .gitkeep
+├── migrations/
 ├── auth_utils.py
 ├── notify_utils.py
 ├── rate_limit.py

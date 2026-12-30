@@ -50,7 +50,7 @@ start: gunicorn --bind 0.0.0.0:$PORT app:app
 
 ## Later database
 
-Neon or another PostgreSQL host should provide `DATABASE_URL`. After the first start, `db.create_all()` creates missing tables. Add Flask-Migrate revisions before a later schema change if the hosted database must be upgraded without relying on `create_all()`.
+Neon or another PostgreSQL host should provide `DATABASE_URL`. After the first start, `db.create_all()` still creates missing tables. The initial Flask-Migrate revision can create the current schema with `flask db upgrade` on a clean database. Add later revisions before a hosted schema change.
 
 ## Later frontend
 

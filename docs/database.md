@@ -10,7 +10,7 @@ Default `DATABASE_URL`:
 sqlite:///marchelink.db
 ```
 
-Flask-SQLAlchemy stores that relative file at `backend/instance/marchelink.db`. On startup the API creates `backend/instance/` if needed, then runs `db.create_all()`. A clean local start does not need a migrations folder.
+Flask-SQLAlchemy stores that relative file at `backend/instance/marchelink.db`. On startup the API creates `backend/instance/` if needed, then runs `db.create_all()`. A clean local start can still use `db.create_all()`. `flask run` does not require `flask db upgrade`.
 
 The older example value `sqlite:///instance/marchelink.db` is rewritten to `sqlite:///marchelink.db` so it still lands in `backend/instance/`.
 
@@ -30,9 +30,11 @@ The same models and `db.create_all()` path are used for SQLite and PostgreSQL.
 
 ## Migrations
 
-Flask-Migrate is installed and `migrate.init_app(app, db)` runs. There is no `migrations/` revision folder. Explicit Alembic revisions were not required for a clean local start, because `create_all()` already creates the current tables.
+Flask-Migrate is installed and `migrate.init_app(app, db)` runs. `backend/migrations/` contains the initial revision for the current schema.
 
-A later hosted database can keep using `create_all()` for this student MVP, or add Flask-Migrate revisions before a schema change. Until those revisions exist, do not treat `flask db upgrade` as the local start path.
+A local start can still use `db.create_all()`. That is what `flask run` and `python app.py` do today. Use `flask db upgrade` from `backend/` when you want Alembic to create the current tables on a clean database that the app has not already created. A local start does not require `flask db upgrade`.
+
+If tables already exist from `create_all()`, do not run the initial revision against that file unless the Alembic version table is already stamped. Later schema changes should add new revisions.
 
 ## Tables
 

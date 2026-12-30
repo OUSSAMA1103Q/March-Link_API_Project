@@ -15,6 +15,7 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Postman collection
 - Browser frontend that calls the live API
 - SQLite local development with `db.create_all()` on startup
+- Initial Flask-Migrate revision for the current schema; local start can still use `create_all()`
 - Docker files for a local API container
 - Deployment **configuration** and environment variable names for a later host
 
@@ -31,7 +32,7 @@ See `README.md` for commands.
 - No Render deploy
 - No Neon or other hosted PostgreSQL
 - No GitHub upload or GitHub Pages publish
-- No Flask-Migrate revision folder; local start uses `create_all()`
+- Later Flask-Migrate revisions after the initial schema, if the hosted schema changes
 - Market rules, including habata, building numbers, and map positions, still need validation
 - Email, SMS, payments, and trading stay outside this MVP
 

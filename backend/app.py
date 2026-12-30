@@ -3,6 +3,7 @@ from flask_cors import CORS
 from flasgger import Swagger
 from dotenv import load_dotenv
 import os
+import sys
 
 from db import db, migrate, jwt
 from models.user import User
@@ -50,6 +51,37 @@ def _ensure_sqlite_directory(url):
     directory = os.path.dirname(db_path)
     if directory:
         os.makedirs(directory, exist_ok=True)
+
+
+_FLASK_DB_COMMANDS = {
+    "branches",
+    "check",
+    "current",
+    "downgrade",
+    "edit",
+    "heads",
+    "history",
+    "init",
+    "merge",
+    "migrate",
+    "revision",
+    "show",
+    "stamp",
+    "upgrade",
+}
+
+
+def _running_flask_db_command():
+    """True when Flask-Migrate is applying or creating revisions.
+
+    Local `flask run` still uses db.create_all(). `flask db upgrade` must see
+    an empty database so the initial revision can create the current tables.
+    """
+    args = sys.argv[1:]
+    if "db" not in args:
+        return False
+    index = args.index("db")
+    return index + 1 < len(args) and args[index + 1] in _FLASK_DB_COMMANDS
 
 
 def create_app():
@@ -134,15 +166,19 @@ def create_app():
         action = "created" if created else "updated"
         print(f"Admin {action}: {user.email}")
 
-    with app.app_context():
-        db.create_all()
-        ensure_assignment_columns()
-        seed_placeholder_resources()
-        if os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD"):
-            try:
-                seed_admin_from_env()
-            except RuntimeError as exc:
-                print(f"Admin seed skipped: {exc}")
+    # Local start still creates missing tables with db.create_all().
+    # Flask-Migrate commands skip that bootstrap so `flask db upgrade` can
+    # create the schema on a clean SQLite database.
+    if not _running_flask_db_command():
+        with app.app_context():
+            db.create_all()
+            ensure_assignment_columns()
+            seed_placeholder_resources()
+            if os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD"):
+                try:
+                    seed_admin_from_env()
+                except RuntimeError as exc:
+                    print(f"Admin seed skipped: {exc}")
 
     @app.route("/")
     def index():

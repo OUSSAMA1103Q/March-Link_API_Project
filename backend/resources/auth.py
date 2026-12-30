@@ -1,5 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required
+from sqlalchemy.exc import IntegrityError
 
 from auth_utils import require_active_user
 from db import db
@@ -21,6 +22,8 @@ from validation import (
 auth_bp = Blueprint("auth", __name__)
 
 PUBLIC_REGISTER_ROLES = {"buyer", "seller"}
+# Generic on purpose: do not reveal whether the email is already registered.
+REGISTER_UNAVAILABLE = "Unable to complete registration"
 
 
 def _json_body():
@@ -70,7 +73,7 @@ def register():
       201:
         description: User created
       400:
-        description: Missing or invalid fields, invalid role, admin role, or email already exists
+        description: Missing or invalid fields, invalid role, admin role, or registration could not be completed
       429:
         description: Too many register attempts from this client
     """
@@ -105,7 +108,7 @@ def register():
         return jsonify({"message": "role must be buyer or seller"}), 400
 
     if User.query.filter_by(email=email).first():
-        return jsonify({"message": "Email already registered"}), 400
+        return jsonify({"message": REGISTER_UNAVAILABLE}), 400
 
     user = User(
         full_name=full_name,
@@ -116,7 +119,11 @@ def register():
     user.set_password(password)
 
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"message": REGISTER_UNAVAILABLE}), 400
 
     return jsonify({"message": "User created", "user": user.to_dict()}), 201
 
@@ -187,6 +194,8 @@ def login():
 
     user = User.query.filter_by(email=email).first()
 
+    # Check the password before is_active so a wrong password cannot reveal
+    # that the account exists or is disabled.
     if not user or not user.check_password(password):
         return jsonify({"message": "Invalid email or password"}), 401
 
