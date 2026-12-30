@@ -1,13 +1,33 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import create_access_token, jwt_required
 
-from auth_utils import get_current_user
+from auth_utils import require_active_user
 from db import db
 from models.user import User
+from rate_limit import enforce_login_limit, enforce_register_limit
+from security_config import JWT_ACCESS_TOKEN_HOURS, require_app_secrets
+from validation import (
+    FULL_NAME_MAX,
+    PHONE_MAX,
+    ROLE_MAX,
+    ValidationError,
+    json_object,
+    optional_string,
+    require_email,
+    require_password,
+    require_string,
+)
 
 auth_bp = Blueprint("auth", __name__)
 
 PUBLIC_REGISTER_ROLES = {"buyer", "seller"}
+
+
+def _json_body():
+    try:
+        return json_object(request.get_json(silent=True)), None
+    except ValidationError as exc:
+        return None, (jsonify({"message": exc.message}), 400)
 
 
 @auth_bp.route("/register", methods=["POST"])
@@ -30,12 +50,17 @@ def register():
           properties:
             full_name:
               type: string
+              maxLength: 120
             email:
               type: string
+              maxLength: 120
             phone:
               type: string
+              maxLength: 30
             password:
               type: string
+              minLength: 8
+              maxLength: 128
             role:
               type: string
               enum: [buyer, seller]
@@ -45,30 +70,50 @@ def register():
       201:
         description: User created
       400:
-        description: Missing fields, invalid role, admin role, or email already exists
+        description: Missing or invalid fields, invalid role, admin role, or email already exists
+      429:
+        description: Too many register attempts from this client
     """
-    data = request.get_json() or {}
+    limited = enforce_register_limit()
+    if limited:
+        return limited
+
+    data, error = _json_body()
+    if error:
+        return error
 
     required = ["full_name", "email", "password"]
     if not all(k in data for k in required):
         return jsonify({"message": "Missing required fields"}), 400
 
-    role = (data.get("role") or "buyer").strip().lower()
+    try:
+        full_name = require_string(data.get("full_name"), "full_name", FULL_NAME_MAX)
+        email = require_email(data.get("email"))
+        password = require_password(data.get("password"))
+        phone = optional_string(data.get("phone"), "phone", PHONE_MAX)
+        role_raw = data.get("role")
+        if role_raw is None or role_raw == "":
+            role = "buyer"
+        else:
+            role = require_string(role_raw, "role", ROLE_MAX).lower()
+    except ValidationError as exc:
+        return jsonify({"message": exc.message}), 400
+
     if role == "admin":
         return jsonify({"message": "Admin accounts cannot be created through public registration"}), 400
     if role not in PUBLIC_REGISTER_ROLES:
         return jsonify({"message": "role must be buyer or seller"}), 400
 
-    if User.query.filter_by(email=data["email"].lower().strip()).first():
+    if User.query.filter_by(email=email).first():
         return jsonify({"message": "Email already registered"}), 400
 
     user = User(
-        full_name=data["full_name"],
-        email=data["email"].lower().strip(),
-        phone=data.get("phone"),
+        full_name=full_name,
+        email=email,
+        phone=phone,
         role=role,
     )
-    user.set_password(data["password"])
+    user.set_password(password)
 
     db.session.add(user)
     db.session.commit()
@@ -83,6 +128,9 @@ def login():
     ---
     tags:
       - Authentication
+    description: >
+      Returns a JWT access token that expires after 8 hours.
+      Login is limited to 20 attempts per IP per 15 minutes.
     parameters:
       - in: body
         name: body
@@ -99,22 +147,47 @@ def login():
               type: string
     responses:
       200:
-        description: Login successful
+        description: Login successful. The access token expires after 8 hours.
       400:
-        description: Email and password required
+        description: Email and password required, or invalid field types
       401:
         description: Invalid credentials
       403:
         description: Account is disabled
+      429:
+        description: Too many login attempts from this client
+      503:
+        description: Authentication secrets are not configured
     """
-    data = request.get_json() or {}
+    limited = enforce_login_limit()
+    if limited:
+        return limited
 
-    if not data.get("email") or not data.get("password"):
+    try:
+        require_app_secrets()
+    except RuntimeError:
+        return jsonify({"message": "Authentication is not configured"}), 503
+
+    data, error = _json_body()
+    if error:
+        return error
+
+    email_raw = data.get("email")
+    password = data.get("password")
+    if email_raw in (None, "") or password in (None, ""):
+        return jsonify({"message": "Email and password required"}), 400
+    if not isinstance(email_raw, str):
+        return jsonify({"message": "email must be a string"}), 400
+    if not isinstance(password, str):
+        return jsonify({"message": "password must be a string"}), 400
+
+    email = email_raw.lower().strip()
+    if not email:
         return jsonify({"message": "Email and password required"}), 400
 
-    user = User.query.filter_by(email=data["email"].lower().strip()).first()
+    user = User.query.filter_by(email=email).first()
 
-    if not user or not user.check_password(data["password"]):
+    if not user or not user.check_password(password):
         return jsonify({"message": "Invalid email or password"}), 401
 
     if not user.is_active:
@@ -124,6 +197,7 @@ def login():
 
     return jsonify({
         "access_token": token,
+        "expires_in_hours": JWT_ACCESS_TOKEN_HOURS,
         "user": user.to_dict()
     }), 200
 
@@ -142,13 +216,14 @@ def me():
       200:
         description: Current user
       401:
-        description: Missing or invalid token
+        description: Missing, invalid, or expired token
+      403:
+        description: Account is disabled
       404:
         description: User not found
     """
-    user = get_current_user()
-
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
 
     return jsonify(user.to_dict()), 200

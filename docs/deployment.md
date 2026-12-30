@@ -19,6 +19,7 @@ Set values on the host or in a private `backend/.env`. Do not commit secret valu
 | --- | --- |
 | `SECRET_KEY` | Flask secret |
 | `JWT_SECRET_KEY` | JWT signing secret |
+| `CORS_ORIGINS` | Optional extra browser origins for a later frontend host |
 | `DATABASE_URL` | SQLite locally, PostgreSQL or Neon later |
 | `ADMIN_EMAIL` | Optional admin bootstrap email |
 | `ADMIN_PASSWORD` | Optional admin bootstrap password |
@@ -53,15 +54,14 @@ Neon or another PostgreSQL host should provide `DATABASE_URL`. After the first s
 
 ## Later frontend
 
-The frontend is static HTML, CSS, and JavaScript. It can be served from any static host. The browser must be able to call the API origin. The current local default is `http://127.0.0.1:5000`. A hosted frontend would pass `?api=` or an equivalent config change.
+The frontend is static HTML, CSS, and JavaScript. It can be served from any static host. The browser must be able to call the API origin. The current local default is `http://127.0.0.1:5000`. The local `?api=` override accepts only localhost URLs. A later hosted frontend needs a matching `CORS_ORIGINS` value and a config change.
 
-CORS is currently open on the API, which is enough for this MVP and should be reviewed before a public host.
+CORS currently allows `http://127.0.0.1:8080` and `http://localhost:8080`, plus `CORS_ORIGINS`. Access tokens expire after 8 hours.
 
 ## Still unfinished
 
 - Actual Render deploy
 - Actual Neon database
 - GitHub upload and GitHub Pages
-- Production CORS origin list
-- JWT expiry, which is currently disabled
+- Production CORS origin for a real hosted frontend
 - Confirmed Bir El Kassaa workflow rules

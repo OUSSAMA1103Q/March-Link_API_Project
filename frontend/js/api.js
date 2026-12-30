@@ -6,8 +6,30 @@
     return window.MARCHE_LINK.API_BASE;
   }
 
+  function tokenExpired(token) {
+    if (!token || typeof token !== "string") return true;
+    const parts = token.split(".");
+    if (parts.length < 2) return true;
+    try {
+      const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const pad = padded.length % 4;
+      const json = atob(padded + (pad ? "=".repeat(4 - pad) : ""));
+      const payload = JSON.parse(json);
+      if (!payload || typeof payload.exp !== "number") return false;
+      return payload.exp * 1000 <= Date.now();
+    } catch (_err) {
+      return true;
+    }
+  }
+
   function getToken() {
-    return localStorage.getItem(TOKEN_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) return null;
+    if (tokenExpired(token)) {
+      clearSession();
+      return null;
+    }
+    return token;
   }
 
   function getStoredUser() {

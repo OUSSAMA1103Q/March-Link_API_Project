@@ -3,7 +3,7 @@ from datetime import datetime
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
-from auth_utils import get_current_user
+from auth_utils import require_active_user
 from models.logistics_request import LogisticsRequest
 from weather import fetch_daily_forecast
 
@@ -37,14 +37,14 @@ def request_weather(request_id):
         description: The request has no scheduled date yet
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
       404:
         description: Request not found
     """
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
-    if not user.is_active:
-        return jsonify({"message": "Account is disabled"}), 403
+    user, error = require_active_user()
+    if error:
+        return error
 
     logistics_request = LogisticsRequest.query.get(request_id)
     if not logistics_request:
@@ -87,10 +87,14 @@ def weather_for_date():
         description: Missing or invalid date
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
+      404:
+        description: User not found
     """
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
 
     from flask import request
 

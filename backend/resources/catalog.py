@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
-from auth_utils import admin_required, get_current_user
+from auth_utils import admin_required, require_active_user
 from models.building import Building
 from models.habata import Habata
 from seed_resources import PLACEHOLDER_BUILDINGS
@@ -21,12 +21,7 @@ MAP_CENTER = {
 
 
 def _active_user_or_error():
-    user = get_current_user()
-    if not user:
-        return None, (jsonify({"message": "User not found"}), 404)
-    if not user.is_active:
-        return None, (jsonify({"message": "Account is disabled"}), 403)
-    return user, None
+    return require_active_user()
 
 
 @catalog_bp.route("/buildings", methods=["GET"])

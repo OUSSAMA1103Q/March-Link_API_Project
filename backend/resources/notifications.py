@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
-from auth_utils import get_current_user
+from auth_utils import require_active_user
 from db import db
 from models.notification import Notification
 
@@ -9,12 +9,7 @@ notifications_bp = Blueprint("notifications", __name__)
 
 
 def _current_user_or_error():
-    user = get_current_user()
-    if not user:
-        return None, (jsonify({"message": "User not found"}), 404)
-    if not user.is_active:
-        return None, (jsonify({"message": "Account is disabled"}), 403)
-    return user, None
+    return require_active_user()
 
 
 @notifications_bp.route("", methods=["GET"])

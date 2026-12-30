@@ -9,6 +9,21 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import argparse
 import os
 
+# Leaflet comes from the unpkg CDN. Map tiles come from OpenStreetMap.
+# The browser calls the local API on localhost.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://unpkg.com; "
+    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+    "img-src 'self' data: blob: https://unpkg.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; "
+    "connect-src 'self' http://127.0.0.1:* http://localhost:*; "
+    "font-src 'self' data:; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'"
+)
+
 
 def main():
     parser = argparse.ArgumentParser(description="Serve the MarchéLink frontend")
@@ -22,6 +37,10 @@ def main():
     class Handler(SimpleHTTPRequestHandler):
         def end_headers(self):
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
             super().end_headers()
 
         def log_message(self, format, *log_args):

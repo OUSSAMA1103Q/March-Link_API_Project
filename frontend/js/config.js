@@ -1,12 +1,28 @@
-/* API location for this local frontend. Override with ?api=http://host:port if needed. */
+/* API location for this local frontend. Override with ?api= only for localhost URLs. */
 (function () {
+  function allowedApiBase(value) {
+    if (!value || typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+      const host = url.hostname.toLowerCase();
+      if (host !== "127.0.0.1" && host !== "localhost") return null;
+      return url.origin;
+    } catch (_err) {
+      return null;
+    }
+  }
+
   const params = new URLSearchParams(window.location.search);
-  const fromQuery = params.get("api");
-  const stored = sessionStorage.getItem("marchelink_api");
+  const fromQuery = allowedApiBase(params.get("api"));
+  const stored = allowedApiBase(sessionStorage.getItem("marchelink_api"));
   if (fromQuery) {
-    sessionStorage.setItem("marchelink_api", fromQuery.replace(/\/$/, ""));
+    sessionStorage.setItem("marchelink_api", fromQuery);
+  } else if (sessionStorage.getItem("marchelink_api") && !stored) {
+    sessionStorage.removeItem("marchelink_api");
   }
   window.MARCHE_LINK = {
-    API_BASE: (fromQuery || stored || "http://127.0.0.1:5000").replace(/\/$/, ""),
+    API_BASE: fromQuery || stored || "http://127.0.0.1:5000",
+    allowedApiBase: allowedApiBase,
   };
 })();

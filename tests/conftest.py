@@ -18,6 +18,15 @@ os.environ.setdefault("SECRET_KEY", "test-secret")
 os.environ.setdefault("JWT_SECRET_KEY", "test-jwt-secret")
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from rate_limit import reset_rate_limits
+
+    reset_rate_limits()
+    yield
+    reset_rate_limits()
+
+
 @pytest.fixture()
 def app():
     from app import app as flask_app

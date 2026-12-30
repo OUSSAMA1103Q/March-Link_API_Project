@@ -11,6 +11,7 @@ source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
 # Fill SECRET_KEY and JWT_SECRET_KEY with your own local values.
+# The API needs its own local secrets. It will not start if either value is missing or blank.
 # SQLite is the default local database. Edit DATABASE_URL only if you use PostgreSQL.
 ```
 
@@ -27,6 +28,18 @@ On startup the API creates `backend/instance/` if needed, then creates missing t
 - API base: `http://127.0.0.1:5000`
 - Swagger docs: `http://127.0.0.1:5000/apidocs`
 
+`python app.py` starts the API without the interactive debugger. Prefer `flask run` for local work.
+
+## Security settings for local runs
+
+- Set `SECRET_KEY` and `JWT_SECRET_KEY` in `backend/.env` to your own values. The process refuses to start, and login refuses to issue tokens, when either value is missing, blank, or still a known development default.
+- Access tokens expire after **8 hours**. After that, the API returns 401 and the frontend treats the session as signed out.
+- CORS allows the local frontend origins `http://127.0.0.1:8080` and `http://localhost:8080`. Set `CORS_ORIGINS` to a comma-separated list when a later host needs another origin. The API does not allow every origin.
+- Login and register are limited to **20 attempts per IP per 15 minutes**. That is enough for one Postman collection run, including a few failed logins, and it slows rapid repeated guessing. Extra attempts return 429.
+- Register requires a password of at least 8 characters, a basic email format, string fields, and lengths that match the stored models. A logistics request quantity must be a finite number greater than 0. Invalid input returns 400.
+- A disabled account cannot use authenticated routes, including `/api/auth/me`, logistics requests, notifications, buildings, weather, and holidays.
+- Startup admin seed creates or updates an account only when that email is unused or already an admin. It does not promote a buyer or seller, and it does not replace that person's password.
+
 ## Feature tests
 
 From the repository root, after installing backend requirements:
@@ -36,7 +49,7 @@ pip install pytest
 pytest tests
 ```
 
-These tests cover placeholder building and fake habata assignment, map catalog fields, and Open-Meteo weather handling. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored.
+These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, and the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored.
 
 ## Local admin account
 
@@ -51,7 +64,7 @@ Public registration cannot create an admin. For local testing, seed one from the
 flask seed-admin
 ```
 
-If `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set, startup also creates or updates that admin. Password must be at least 8 characters.
+If `ADMIN_EMAIL` and `ADMIN_PASSWORD` are both set, startup also creates or updates that admin when the email is unused or already an admin. Password must be at least 8 characters. The seed will not promote a buyer or seller who already uses that email.
 
 Keep `backend/.env` private. It is gitignored and must stay out of any downloadable package. `backend/.env.example` leaves secrets blank.
 
@@ -60,7 +73,7 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - User registration, login, and `/me` endpoint
 - Public registration accepts only `buyer` or `seller`; `admin` is rejected
 - Create, list, and get logistics requests (authenticated; admins can read any request)
-- JWT authentication
+- JWT authentication with an 8-hour access-token expiry
 - Admin-only routes return 403 for buyer and seller accounts
 - Admin review: list all requests, approve, reject with a reason, assign schedule and resources
 - Admin-only building and habata assignment from a catalog. Placeholder buildings and fake habata names/phones are seeded on startup
@@ -74,7 +87,7 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - In-app notifications when a request is approved, rejected, scheduled, started, completed, or cancelled
 - Authenticated list of the current user's notifications, and mark one as read
 - Swagger documentation, including admin, cancel, notification, catalog, weather, and holiday endpoints
-- Automated feature tests under `tests/` for catalog assignment, map data, weather, and holiday warnings
+- Automated feature tests under `tests/` for catalog assignment, map data, weather, holiday warnings, and security checks
 - Browser frontend in `frontend/`, served locally and calling this API
 - Local Docker files for the API and frontend
 - Deployment configuration prepared for a later host
@@ -186,6 +199,8 @@ If the API is not on port 5000:
 http://127.0.0.1:8080/?api=http://127.0.0.1:5000
 ```
 
+The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs.
+
 ## Docker local run
 
 Docker is for a local container run. It does not deploy the app.
@@ -244,6 +259,7 @@ Environment variable names for a later API host:
 
 - `SECRET_KEY`
 - `JWT_SECRET_KEY`
+- `CORS_ORIGINS`
 - `DATABASE_URL`
 - `ADMIN_EMAIL`
 - `ADMIN_PASSWORD`
@@ -288,7 +304,10 @@ backend/
 │   └── .gitkeep
 ├── auth_utils.py
 ├── notify_utils.py
+├── rate_limit.py
+├── security_config.py
 ├── seed_admin.py
+├── validation.py
 ├── app.py
 ├── db.py
 ├── requirements.txt

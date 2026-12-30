@@ -13,6 +13,12 @@ from models.habata import Habata
 from schema_utils import ensure_assignment_columns
 from seed_admin import seed_admin_from_env
 from seed_resources import seed_placeholder_resources
+from security_config import (
+    JWT_ACCESS_TOKEN_EXPIRES,
+    JWT_ACCESS_TOKEN_HOURS,
+    cors_origins,
+    require_app_secrets,
+)
 
 load_dotenv()
 
@@ -49,22 +55,27 @@ def _ensure_sqlite_directory(url):
 def create_app():
     app = Flask(__name__)
 
-    # Configuration
-    app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret")
-    app.config["JWT_SECRET_KEY"] = os.getenv("JWT_SECRET_KEY", "jwt-secret")
+    secret_key, jwt_secret_key = require_app_secrets()
+    app.config["SECRET_KEY"] = secret_key
+    app.config["JWT_SECRET_KEY"] = jwt_secret_key
     database_url = _normalize_database_url(
         os.getenv("DATABASE_URL", "sqlite:///marchelink.db")
     )
     _ensure_sqlite_directory(database_url)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-    app.config["JWT_ACCESS_TOKEN_EXPIRES"] = False  # change later for production
+    app.config["JWT_ACCESS_TOKEN_EXPIRES"] = JWT_ACCESS_TOKEN_EXPIRES
 
     # Extensions
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
-    CORS(app)
+    CORS(
+        app,
+        origins=cors_origins(),
+        allow_headers=["Content-Type", "Authorization"],
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    )
 
     # Swagger
     Swagger(app, template={
@@ -73,7 +84,15 @@ def create_app():
             "description": (
                 "Wholesale Market Logistics Coordination API — Bir El Kassaa. "
                 "Status transitions and notification messages in this MVP are assumptions and still need market validation. "
-                "Building numbers and map positions are placeholders. Habata names and phones are fake."
+                "Building numbers and map positions are placeholders. Habata names and phones are fake. "
+                f"Access tokens expire after {JWT_ACCESS_TOKEN_HOURS} hours. "
+                "CORS allows the local frontend origins http://127.0.0.1:8080 and http://localhost:8080, "
+                "plus any extra origins listed in CORS_ORIGINS. "
+                "Login and register are rate-limited to 20 attempts per IP per 15 minutes. "
+                "Register requires a password of at least 8 characters, a basic email format, "
+                "and field lengths that match the stored models. "
+                "Request quantity must be a finite number greater than 0. "
+                "Invalid input returns 400. Disabled accounts are rejected on authenticated routes."
             ),
             "version": "0.4.0"
         },
@@ -82,7 +101,10 @@ def create_app():
                 "type": "apiKey",
                 "name": "Authorization",
                 "in": "header",
-                "description": "JWT Authorization header using the Bearer scheme. Example: \"Bearer {token}\""
+                "description": (
+                    "JWT Authorization header using the Bearer scheme. "
+                    f"Example: \"Bearer {{token}}\". Access tokens expire after {JWT_ACCESS_TOKEN_HOURS} hours."
+                )
             }
         }
     })
@@ -117,7 +139,10 @@ def create_app():
         ensure_assignment_columns()
         seed_placeholder_resources()
         if os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD"):
-            seed_admin_from_env()
+            try:
+                seed_admin_from_env()
+            except RuntimeError as exc:
+                print(f"Admin seed skipped: {exc}")
 
     @app.route("/")
     def index():
@@ -142,4 +167,4 @@ def create_app():
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)

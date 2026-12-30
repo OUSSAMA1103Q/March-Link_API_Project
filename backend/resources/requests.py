@@ -3,16 +3,36 @@ from flask_jwt_extended import jwt_required
 from datetime import datetime
 import uuid
 
-from auth_utils import get_current_user
+from auth_utils import require_active_user
 from db import db
 from models.logistics_request import LogisticsRequest
 from notify_utils import notify_request_owner
+from validation import (
+    PRODUCT_NAME_MAX,
+    TIME_SLOT_MAX,
+    UNIT_MAX,
+    VEHICLE_PLATE_MAX,
+    VEHICLE_TYPE_MAX,
+    ValidationError,
+    json_object,
+    optional_string,
+    require_iso_date,
+    require_quantity,
+    require_string,
+)
 
 requests_bp = Blueprint("requests", __name__)
 
 
 def generate_request_code():
     return f"ML-{datetime.utcnow().strftime('%y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+
+
+def _json_body():
+    try:
+        return json_object(request.get_json(silent=True)), None
+    except ValidationError as exc:
+        return None, (jsonify({"message": exc.message}), 400)
 
 
 @requests_bp.route("", methods=["POST"])
@@ -42,19 +62,25 @@ def create_request():
               enum: [bring, collect]
             product_name:
               type: string
+              maxLength: 120
             quantity:
               type: number
+              description: Finite number greater than 0
             unit:
               type: string
+              maxLength: 20
             expected_date:
               type: string
               format: date
             preferred_time_slot:
               type: string
+              maxLength: 50
             vehicle_plate:
               type: string
+              maxLength: 30
             vehicle_type:
               type: string
+              maxLength: 50
     responses:
       201:
         description: Request created
@@ -62,38 +88,59 @@ def create_request():
         description: Validation error
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
       404:
         description: User not found
     """
-    data = request.get_json() or {}
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
     user_id = user.id
+
+    data, body_error = _json_body()
+    if body_error:
+        return body_error
 
     required = ["operation_type", "product_name", "quantity", "expected_date"]
     if not all(k in data for k in required):
         return jsonify({"message": "Missing required fields"}), 400
 
-    if data["operation_type"] not in ["bring", "collect"]:
+    try:
+        operation_type = require_string(data.get("operation_type"), "operation_type", 20)
+        product_name = require_string(data.get("product_name"), "product_name", PRODUCT_NAME_MAX)
+        quantity = require_quantity(data.get("quantity"))
+        expected_date_raw = require_iso_date(data.get("expected_date"), "expected_date")
+        unit = optional_string(data.get("unit"), "unit", UNIT_MAX) if "unit" in data else "kg"
+        if unit is None:
+            unit = "kg"
+        preferred_time_slot = optional_string(
+            data.get("preferred_time_slot"), "preferred_time_slot", TIME_SLOT_MAX
+        )
+        vehicle_plate = optional_string(data.get("vehicle_plate"), "vehicle_plate", VEHICLE_PLATE_MAX)
+        vehicle_type = optional_string(data.get("vehicle_type"), "vehicle_type", VEHICLE_TYPE_MAX)
+    except ValidationError as exc:
+        return jsonify({"message": exc.message}), 400
+
+    if operation_type not in ["bring", "collect"]:
         return jsonify({"message": "operation_type must be 'bring' or 'collect'"}), 400
 
     try:
-        expected_date = datetime.strptime(data["expected_date"], "%Y-%m-%d").date()
+        expected_date = datetime.strptime(expected_date_raw, "%Y-%m-%d").date()
     except ValueError:
         return jsonify({"message": "expected_date must be YYYY-MM-DD"}), 400
 
     logistics_request = LogisticsRequest(
         request_code=generate_request_code(),
         user_id=user_id,
-        operation_type=data["operation_type"],
-        product_name=data["product_name"],
-        quantity=float(data["quantity"]),
-        unit=data.get("unit", "kg"),
+        operation_type=operation_type,
+        product_name=product_name,
+        quantity=quantity,
+        unit=unit,
         expected_date=expected_date,
-        preferred_time_slot=data.get("preferred_time_slot"),
-        vehicle_plate=data.get("vehicle_plate"),
-        vehicle_type=data.get("vehicle_type"),
+        preferred_time_slot=preferred_time_slot,
+        vehicle_plate=vehicle_plate,
+        vehicle_type=vehicle_type,
         status="submitted",
     )
 
@@ -121,12 +168,14 @@ def list_my_requests():
         description: List of requests
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
       404:
         description: User not found
     """
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
     requests = LogisticsRequest.query.filter_by(user_id=user.id).order_by(LogisticsRequest.created_at.desc()).all()
 
     return jsonify({
@@ -151,12 +200,14 @@ def get_request(request_id):
         description: Request details
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
       404:
         description: Not found
     """
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
 
     logistics_request = LogisticsRequest.query.get(request_id)
     if not logistics_request:
@@ -194,12 +245,14 @@ def cancel_request(request_id):
         description: Request is no longer submitted and cannot be cancelled
       401:
         description: Missing or invalid token
+      403:
+        description: Account is disabled
       404:
         description: Request not found, or it belongs to another user
     """
-    user = get_current_user()
-    if not user:
-        return jsonify({"message": "User not found"}), 404
+    user, error = require_active_user()
+    if error:
+        return error
 
     logistics_request = LogisticsRequest.query.get(request_id)
     if not logistics_request or logistics_request.user_id != user.id:

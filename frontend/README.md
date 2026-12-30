@@ -13,11 +13,13 @@ python3 serve.py
 
 3. Open [http://127.0.0.1:8080](http://127.0.0.1:8080).
 
-If the API is on another address, open:
+If the API is on another local address, open:
 
 ```
 http://127.0.0.1:8080/?api=http://127.0.0.1:5000
 ```
+
+The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs. An expired login token is treated as signed out.
 
 ## Docker local run
 

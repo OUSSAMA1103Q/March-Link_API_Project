@@ -19,6 +19,19 @@ from db import db
 from models.logistics_request import LogisticsRequest
 from holidays import check_tunisia_holiday
 from notify_utils import notify_request_owner
+from validation import (
+    ADMIN_NOTES_MAX,
+    HABATA_TEAM_MAX,
+    LOCATION_MAX,
+    REJECTION_REASON_MAX,
+    STATUS_FILTER_MAX,
+    TIME_SLOT_MAX,
+    ValidationError,
+    json_object,
+    optional_string,
+    require_iso_date,
+    require_string,
+)
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -42,8 +55,18 @@ def _get_request_or_404(request_id):
 def _normalized_text(value):
     if value is None:
         return None
-    text = str(value).strip()
+    if not isinstance(value, str):
+        raise ValidationError("text fields must be strings")
+    text = value.strip()
     return text or None
+
+
+def _json_body(silent=False):
+    try:
+        raw = request.get_json(silent=silent)
+        return json_object(raw), None
+    except ValidationError as exc:
+        return None, (jsonify({"message": exc.message}), 400)
 
 
 def _schedule_conflict(logistics_request, assigned_date, assigned_time_slot, assigned_location):
@@ -111,6 +134,10 @@ def list_all_requests():
     query = LogisticsRequest.query
     status = request.args.get("status")
     if status:
+        try:
+            status = require_string(status, "status", STATUS_FILTER_MAX)
+        except ValidationError as exc:
+            return jsonify({"message": exc.message}), 400
         query = query.filter_by(status=status)
 
     items = query.order_by(LogisticsRequest.created_at.desc()).all()
@@ -197,9 +224,16 @@ def approve_request(request_id):
             "status": logistics_request.status,
         }), 400
 
-    data = request.get_json(silent=True) or {}
+    data, body_error = _json_body(silent=True)
+    if body_error:
+        return body_error
     if "admin_notes" in data:
-        logistics_request.admin_notes = data.get("admin_notes")
+        try:
+            logistics_request.admin_notes = optional_string(
+                data.get("admin_notes"), "admin_notes", ADMIN_NOTES_MAX
+            )
+        except ValidationError as exc:
+            return jsonify({"message": exc.message}), 400
 
     logistics_request.status = "approved"
     logistics_request.rejection_reason = None
@@ -266,14 +300,28 @@ def reject_request(request_id):
             "status": logistics_request.status,
         }), 400
 
-    data = request.get_json() or {}
-    reason = (data.get("reason") or "").strip()
-    if not reason:
-        return jsonify({"message": "Rejection reason is required"}), 400
+    data, body_error = _json_body()
+    if body_error:
+        return body_error
+    try:
+        if "reason" not in data or data.get("reason") in (None, ""):
+            return jsonify({"message": "Rejection reason is required"}), 400
+        reason = require_string(data.get("reason"), "reason", REJECTION_REASON_MAX)
+        admin_notes = None
+        if "admin_notes" in data:
+            admin_notes = optional_string(
+                data.get("admin_notes"), "admin_notes", ADMIN_NOTES_MAX
+            )
+    except ValidationError as exc:
+        if "reason" in data and not isinstance(data.get("reason"), str):
+            return jsonify({"message": exc.message}), 400
+        if str(exc.message).startswith("reason"):
+            return jsonify({"message": "Rejection reason is required"}), 400
+        return jsonify({"message": exc.message}), 400
 
     logistics_request.rejection_reason = reason
     if "admin_notes" in data:
-        logistics_request.admin_notes = data.get("admin_notes")
+        logistics_request.admin_notes = admin_notes
     logistics_request.status = "rejected"
     notify_request_owner(
         logistics_request,
@@ -382,9 +430,14 @@ def assign_request(request_id):
             "status": logistics_request.status,
         }), 400
 
-    data = request.get_json() or {}
+    data, body_error = _json_body()
+    if body_error:
+        return body_error
     assigned_date_raw = data.get("assigned_date")
-    assigned_time_slot = _normalized_text(data.get("assigned_time_slot"))
+    try:
+        assigned_time_slot = _normalized_text(data.get("assigned_time_slot"))
+    except ValidationError:
+        return jsonify({"message": "assigned_time_slot must be a string"}), 400
 
     if not assigned_date_raw or not assigned_time_slot:
         return jsonify({
@@ -392,7 +445,13 @@ def assign_request(request_id):
         }), 400
 
     try:
+        assigned_date_raw = require_iso_date(assigned_date_raw, "assigned_date")
+        assigned_time_slot = require_string(
+            assigned_time_slot, "assigned_time_slot", TIME_SLOT_MAX
+        )
         assigned_date = datetime.strptime(assigned_date_raw, "%Y-%m-%d").date()
+    except ValidationError as exc:
+        return jsonify({"message": exc.message}), 400
     except ValueError:
         return jsonify({"message": "assigned_date must be YYYY-MM-DD"}), 400
 
@@ -424,12 +483,27 @@ def assign_request(request_id):
         if unavailable:
             return jsonify(unavailable[0]), unavailable[1]
 
-    if building:
-        assigned_location = f"Placeholder {building.building}"
-    elif "assigned_location" in data:
-        assigned_location = _normalized_text(data.get("assigned_location"))
-    else:
-        assigned_location = _normalized_text(logistics_request.assigned_location)
+    try:
+        if building:
+            assigned_location = f"Placeholder {building.building}"
+        elif "assigned_location" in data:
+            assigned_location = optional_string(
+                data.get("assigned_location"), "assigned_location", LOCATION_MAX
+            )
+        else:
+            assigned_location = _normalized_text(logistics_request.assigned_location)
+        assigned_habata_team = None
+        if "assigned_habata_team" in data and not habata:
+            assigned_habata_team = optional_string(
+                data.get("assigned_habata_team"), "assigned_habata_team", HABATA_TEAM_MAX
+            )
+        admin_notes = None
+        if "admin_notes" in data:
+            admin_notes = optional_string(
+                data.get("admin_notes"), "admin_notes", ADMIN_NOTES_MAX
+            )
+    except ValidationError as exc:
+        return jsonify({"message": exc.message}), 400
 
     conflict = _schedule_conflict(
         logistics_request, assigned_date, assigned_time_slot, assigned_location
@@ -465,9 +539,9 @@ def assign_request(request_id):
         logistics_request.assigned_habata_team = habata.name
         occupy_habata(habata)
     elif "assigned_habata_team" in data:
-        logistics_request.assigned_habata_team = data.get("assigned_habata_team")
+        logistics_request.assigned_habata_team = assigned_habata_team
     if "admin_notes" in data:
-        logistics_request.admin_notes = data.get("admin_notes")
+        logistics_request.admin_notes = admin_notes
 
     logistics_request.status = "scheduled"
     schedule_bits = [
