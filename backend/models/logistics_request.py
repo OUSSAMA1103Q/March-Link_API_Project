@@ -26,6 +26,11 @@ class LogisticsRequest(db.Model):
     assigned_time_slot = db.Column(db.String(50))
     assigned_location = db.Column(db.String(100))
     assigned_habata_team = db.Column(db.String(100))
+    assigned_building_id = db.Column(db.Integer, db.ForeignKey("buildings.id"), nullable=True)
+    assigned_habata_id = db.Column(db.Integer, db.ForeignKey("habata_teams.id"), nullable=True)
+
+    assigned_building = db.relationship("Building", foreign_keys=[assigned_building_id])
+    assigned_habata = db.relationship("Habata", foreign_keys=[assigned_habata_id])
 
     status = db.Column(db.String(30), default="submitted", index=True)
     # Possible values: submitted, under_review, approved, scheduled, in_progress, completed, rejected, cancelled
@@ -53,6 +58,14 @@ class LogisticsRequest(db.Model):
             "assigned_time_slot": self.assigned_time_slot,
             "assigned_location": self.assigned_location,
             "assigned_habata_team": self.assigned_habata_team,
+            "assigned_building_id": self.assigned_building_id,
+            "assigned_habata_id": self.assigned_habata_id,
+            "assigned_building": (
+                self.assigned_building.to_dict() if self.assigned_building else None
+            ),
+            "assigned_habata": (
+                self.assigned_habata.to_dict() if self.assigned_habata else None
+            ),
             "status": self.status,
             "admin_notes": self.admin_notes,
             "rejection_reason": self.rejection_reason,

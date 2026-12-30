@@ -8,7 +8,11 @@ from db import db, migrate, jwt
 from models.user import User
 from models.logistics_request import LogisticsRequest
 from models.notification import Notification
+from models.building import Building
+from models.habata import Habata
+from schema_utils import ensure_assignment_columns
 from seed_admin import seed_admin_from_env
+from seed_resources import seed_placeholder_resources
 
 load_dotenv()
 
@@ -68,9 +72,10 @@ def create_app():
             "title": "MarchéLink API",
             "description": (
                 "Wholesale Market Logistics Coordination API — Bir El Kassaa. "
-                "Status transitions and notification messages in this MVP are assumptions and still need market validation."
+                "Status transitions and notification messages in this MVP are assumptions and still need market validation. "
+                "Building numbers and map positions are placeholders. Habata names and phones are fake."
             ),
-            "version": "0.4.0"
+            "version": "0.5.0"
         },
         "securityDefinitions": {
             "Bearer": {
@@ -87,11 +92,13 @@ def create_app():
     from resources.requests import requests_bp
     from resources.admin import admin_bp
     from resources.notifications import notifications_bp
+    from resources.catalog import catalog_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(requests_bp, url_prefix="/api/requests")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
     app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
+    app.register_blueprint(catalog_bp, url_prefix="/api")
 
     @app.cli.command("seed-admin")
     def seed_admin_command():
@@ -103,6 +110,8 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        ensure_assignment_columns()
+        seed_placeholder_resources()
         if os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD"):
             seed_admin_from_env()
 
@@ -120,7 +129,7 @@ def create_app():
         return {
             "message": "MarchéLink API is running",
             "docs": "/apidocs",
-            "version": "0.4.0"
+            "version": "0.5.0"
         }
 
     return app

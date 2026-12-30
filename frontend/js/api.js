@@ -119,6 +119,9 @@
     startRequest: (id) => request("/api/admin/requests/" + id + "/start", { method: "POST", body: {} }),
     completeRequest: (id) =>
       request("/api/admin/requests/" + id + "/complete", { method: "POST", body: {} }),
+    listBuildings: () => request("/api/buildings"),
+    listAdminBuildings: () => request("/api/admin/buildings"),
+    listHabata: () => request("/api/habata"),
     listNotifications: () => request("/api/notifications"),
     markNotificationRead: (id) =>
       request("/api/notifications/" + id + "/read", { method: "POST", body: {} }),

@@ -168,6 +168,7 @@
           ["/admin", "Overview"],
           ["/admin/requests", "All requests"],
           ["/admin/board", "Daily board"],
+          ["/admin/resources", "Buildings"],
           ["/notifications", "Notifications"],
         ]
       : [
@@ -388,7 +389,7 @@
           </div>
           ${statusBadge(item.status)}
         </header>
-        <p class="request-meta">Expected ${escapeHtml(item.expected_date)}${item.assigned_date ? " · Scheduled " + escapeHtml(item.assigned_date) + " " + escapeHtml(item.assigned_time_slot || "") : ""}${item.assigned_location ? " · " + escapeHtml(item.assigned_location) : ""}${item.assigned_habata_team ? " · habata " + escapeHtml(item.assigned_habata_team) : ""}</p>
+        <p class="request-meta">Expected ${escapeHtml(item.expected_date)}${item.assigned_date ? " · Scheduled " + escapeHtml(item.assigned_date) + " " + escapeHtml(item.assigned_time_slot || "") : ""}${item.assigned_building ? " · building " + escapeHtml(item.assigned_building.building) : item.assigned_location ? " · " + escapeHtml(item.assigned_location) : ""}${item.assigned_habata ? " · habata " + escapeHtml(item.assigned_habata.name) : item.assigned_habata_team ? " · habata " + escapeHtml(item.assigned_habata_team) : ""}</p>
         <div class="actions">
           <a class="btn secondary" href="${href}">Open</a>
         </div>
@@ -603,8 +604,8 @@
         <div><dt>Vehicle</dt><dd>${dash(item.vehicle_plate)} ${item.vehicle_type ? "· " + escapeHtml(item.vehicle_type) : ""}</dd></div>
         <div><dt>Assigned date</dt><dd>${dash(item.assigned_date)}</dd></div>
         <div><dt>Assigned time</dt><dd>${dash(item.assigned_time_slot)}</dd></div>
-        <div><dt>Location or container</dt><dd>${dash(item.assigned_location)}</dd></div>
-        <div><dt>Habata team</dt><dd>${dash(item.assigned_habata_team)}</dd></div>
+        <div><dt>Assigned building</dt><dd>${item.assigned_building ? escapeHtml(item.assigned_building.building + " · " + item.assigned_building.name) : dash(item.assigned_location)}</dd></div>
+        <div><dt>Habata team</dt><dd>${item.assigned_habata ? escapeHtml(item.assigned_habata.name + " · " + item.assigned_habata.phone) : dash(item.assigned_habata_team)}</dd></div>
         <div><dt>Rejection reason</dt><dd>${dash(item.rejection_reason)}</dd></div>
         <div><dt>Admin notes</dt><dd>${dash(item.admin_notes)}</dd></div>
         <div><dt>Created</dt><dd>${formatWhen(item.created_at)}</dd></div>
@@ -630,7 +631,7 @@
         </div>
         ${
           scheduleReady
-            ? `<div class="alert info">Scheduled visit: ${dash(item.assigned_date)} · ${dash(item.assigned_time_slot)}${item.assigned_location ? " · " + escapeHtml(item.assigned_location) : ""}${item.assigned_habata_team ? " · habata " + escapeHtml(item.assigned_habata_team) : ""}</div>`
+            ? `<div class="alert info">Scheduled visit: ${dash(item.assigned_date)} · ${dash(item.assigned_time_slot)}${item.assigned_building ? " · building " + escapeHtml(item.assigned_building.building) : item.assigned_location ? " · " + escapeHtml(item.assigned_location) : ""}${item.assigned_habata ? " · habata " + escapeHtml(item.assigned_habata.name) : item.assigned_habata_team ? " · habata " + escapeHtml(item.assigned_habata_team) : ""}</div>`
             : ""
         }
         ${item.status === "approved" ? `<div class="alert info">This request is approved and waiting for a date and time. The schedule is not reserved yet.</div>` : ""}
@@ -699,8 +700,9 @@
       blocks.push(`
         <section class="panel">
           <h2>${item.status === "scheduled" ? "Update schedule" : "Assign schedule"}</h2>
-          <p class="muted">A date and time slot are required. Location and habata team are optional. If a location is set, two scheduled requests cannot share the same date, time, and location.</p>
+          <p class="muted">A date and time slot are required. Choose an available placeholder building and a fake habata team. Buyers and sellers do not choose these. Building numbers are placeholders, not official Bir El Kassaa data.</p>
           <div id="assign-alert"></div>
+          <div id="availability-summary" class="muted">Loading availability…</div>
           <form id="assign-form" class="form-grid" novalidate>
             <div>
               <label for="assigned_date">Assigned date</label>
@@ -717,13 +719,14 @@
               <input id="assign_custom_slot" value="${item.assigned_time_slot && !TIME_SLOTS.includes(item.assigned_time_slot) ? escapeHtml(item.assigned_time_slot) : ""}" />
             </div>
             <div>
-              <label for="assigned_location">Location or container</label>
-              <input id="assigned_location" value="${escapeHtml(item.assigned_location || "")}" placeholder="Dock A, Container 12…" />
+              <label for="building_id">Placeholder building</label>
+              <select id="building_id"><option value="">Loading…</option></select>
+              <span class="hint">Unavailable buildings cannot be assigned.</span>
             </div>
             <div>
-              <label for="assigned_habata_team">Habata team</label>
-              <input id="assigned_habata_team" value="${escapeHtml(item.assigned_habata_team || "")}" />
-              <span class="hint">The meaning of “habata” is still unconfirmed with the market.</span>
+              <label for="habata_id">Habata team</label>
+              <select id="habata_id"><option value="">Loading…</option></select>
+              <span class="hint">Names and phones are fake. Unavailable teams cannot be assigned.</span>
             </div>
             <div class="full">
               <label for="assign_notes">Admin notes</label>
@@ -810,6 +813,7 @@
       slotSelect.onchange = () => {
         document.getElementById("assign-custom-wrap").hidden = slotSelect.value !== "__custom";
       };
+      fillAssignCatalogs(item);
       assignForm.onsubmit = async (event) => {
         event.preventDefault();
         const assigned_date = requireValue("assigned_date", "Assigned date");
@@ -821,11 +825,18 @@
         }
         fieldError("assigned_time_slot", "");
         if (!assigned_date) return;
+        const buildingId = document.getElementById("building_id").value;
+        const habataId = document.getElementById("habata_id").value;
+        if (!buildingId || !habataId) {
+          document.getElementById("assign-alert").innerHTML =
+            `<div class="alert error">Choose an available building and habata team.</div>`;
+          return;
+        }
         const payload = {
           assigned_date,
           assigned_time_slot: slot,
-          assigned_location: document.getElementById("assigned_location").value.trim(),
-          assigned_habata_team: document.getElementById("assigned_habata_team").value.trim(),
+          building_id: Number(buildingId),
+          habata_id: Number(habataId),
           admin_notes: document.getElementById("assign_notes").value.trim(),
         };
         const btn = document.getElementById("assign-btn");
@@ -837,7 +848,7 @@
         } catch (err) {
           if (handleAuthError(err)) return;
           const box = document.getElementById("assign-alert");
-          if (err.status === 409 && err.body) {
+          if (err.status === 409 && err.body && err.body.conflict_request_id) {
             box.innerHTML = `<div class="alert conflict"><strong>Schedule conflict.</strong> Another scheduled request (#${escapeHtml(err.body.conflict_request_id)}) already uses ${escapeHtml(err.body.assigned_date)} · ${escapeHtml(err.body.assigned_time_slot)} · ${escapeHtml(err.body.assigned_location)}. Choose another slot or location.</div>`;
           } else {
             box.innerHTML = `<div class="alert error">${escapeHtml(err.message)}</div>`;
@@ -875,6 +886,121 @@
           completeBtn.disabled = false;
         }
       };
+    }
+  }
+
+  function optionLabel(available, currentId, id, text) {
+    const heldBySelf = currentId && Number(currentId) === Number(id);
+    const usable = available || heldBySelf;
+    return `<option value="${escapeHtml(id)}" ${heldBySelf ? "selected" : ""} ${usable ? "" : "disabled"}>${escapeHtml(text)}${usable ? "" : " (unavailable)"}</option>`;
+  }
+
+  async function fillAssignCatalogs(item) {
+    const buildingSelect = document.getElementById("building_id");
+    const habataSelect = document.getElementById("habata_id");
+    const summary = document.getElementById("availability-summary");
+    if (!buildingSelect || !habataSelect) return;
+    try {
+      const [buildingsData, habataData] = await Promise.all([
+        API.listAdminBuildings(),
+        API.listHabata(),
+      ]);
+      const buildings = buildingsData.buildings || [];
+      const habata = habataData.habata || [];
+      const freeBuildings = buildings.filter((row) => row.available).length;
+      const freeHabata = habata.filter((row) => row.available).length;
+      if (summary) {
+        summary.textContent =
+          `${freeBuildings} of ${buildings.length} placeholder buildings available · ${freeHabata} of ${habata.length} fake habata teams available.`;
+      }
+      buildingSelect.innerHTML =
+        `<option value="">Choose a building</option>` +
+        buildings
+          .map((row) =>
+            optionLabel(
+              row.available,
+              item.assigned_building_id,
+              row.id,
+              `${row.building} · ${row.name}`
+            )
+          )
+          .join("");
+      habataSelect.innerHTML =
+        `<option value="">Choose a habata team</option>` +
+        habata
+          .map((row) =>
+            optionLabel(
+              row.available,
+              item.assigned_habata_id,
+              row.id,
+              `${row.name} · ${row.phone} · ${row.building}`
+            )
+          )
+          .join("");
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      if (summary) summary.textContent = err.message;
+    }
+  }
+
+  async function renderAdminResources() {
+    loadingView("Loading building and habata availability…");
+    try {
+      const [buildingsData, habataData] = await Promise.all([
+        API.listAdminBuildings(),
+        API.listHabata(),
+      ]);
+      const buildings = buildingsData.buildings || [];
+      const habata = habataData.habata || [];
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Buildings and habata</h1>
+            <p>Admin assignment list. Building numbers are editable placeholders. Habata names and phones are fake.</p>
+          </div>
+        </div>
+        <div class="alert info">${escapeHtml(buildingsData.placeholder_assumption || "Placeholder building data.")}</div>
+        <section class="panel">
+          <h2>Placeholder buildings</h2>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Number</th><th>Name</th><th>Phone</th><th>Available</th></tr></thead>
+            <tbody>
+              ${buildings
+                .map(
+                  (row) => `<tr>
+                    <td data-label="Number">${escapeHtml(row.building)}</td>
+                    <td data-label="Name">${escapeHtml(row.name)}</td>
+                    <td data-label="Phone">${dash(row.phone)}</td>
+                    <td data-label="Available">${row.available ? "Available" : "Unavailable"}</td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table></div>
+        </section>
+        <section class="panel">
+          <h2>Fake habata teams</h2>
+          <p class="muted">${escapeHtml(habataData.fake_data_assumption || "")}</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Name</th><th>Phone</th><th>Building</th><th>Available</th></tr></thead>
+            <tbody>
+              ${habata
+                .map(
+                  (row) => `<tr>
+                    <td data-label="Name">${escapeHtml(row.name)}</td>
+                    <td data-label="Phone">${escapeHtml(row.phone)}</td>
+                    <td data-label="Building">${escapeHtml(row.building)}</td>
+                    <td data-label="Available">${row.available ? "Available" : "Unavailable"}</td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table></div>
+        </section>
+      `;
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
     }
   }
 
@@ -1302,6 +1428,7 @@
     const adminDetail = path.match(/^\/admin\/requests\/(\d+)$/);
     if (adminDetail) return renderRequestDetail(adminDetail[1]);
     if (path === "/admin/board") return renderBoard(query);
+    if (path === "/admin/resources") return renderAdminResources();
 
     errorView("This page does not exist.");
   }

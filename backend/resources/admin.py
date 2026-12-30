@@ -2,6 +2,18 @@ from datetime import datetime
 
 from flask import Blueprint, jsonify, request
 
+from assignment import (
+    building_unavailable_error,
+    habata_unavailable_error,
+    occupy_building,
+    occupy_habata,
+    parse_optional_id,
+    release_building,
+    release_habata,
+    release_request_resources,
+    resolve_building,
+    resolve_habata,
+)
 from auth_utils import admin_required
 from db import db
 from models.logistics_request import LogisticsRequest
@@ -292,6 +304,11 @@ def assign_request(request_id):
       MVP assumption: two scheduled requests cannot share the same
       assigned_date, assigned_time_slot, and assigned_location when a
       location is set. That conflict returns 409.
+      Compatibility: assigned_location and assigned_habata_team may still
+      be sent as free text, matching existing Postman checks.
+      Catalog assignment: send building_id and/or habata_id. Those rows
+      must be available. An unavailable building or habata returns 409.
+      Buyers and sellers cannot choose a building.
     security:
       - Bearer: []
     parameters:
@@ -317,10 +334,16 @@ def assign_request(request_id):
               description: Assigned time slot
             assigned_location:
               type: string
-              description: Location or container
+              description: Location or container. Free text remains accepted.
             assigned_habata_team:
               type: string
-              description: Handling team (habata) name
+              description: Handling team (habata) name. Free text remains accepted.
+            building_id:
+              type: integer
+              description: Placeholder building id from the catalog
+            habata_id:
+              type: integer
+              description: Fake habata team id from the catalog
             admin_notes:
               type: string
     responses:
@@ -335,7 +358,7 @@ def assign_request(request_id):
       404:
         description: Not found
       409:
-        description: Another scheduled request already uses this date, time slot, and location
+        description: Date/time/location conflict, or the building or habata is unavailable
     """
     logistics_request, error = _get_request_or_404(request_id)
     if error:
@@ -367,7 +390,37 @@ def assign_request(request_id):
     except ValueError:
         return jsonify({"message": "assigned_date must be YYYY-MM-DD"}), 400
 
-    if "assigned_location" in data:
+    try:
+        building_id = parse_optional_id(data.get("building_id")) if "building_id" in data else None
+        habata_id = parse_optional_id(data.get("habata_id")) if "habata_id" in data else None
+    except ValueError:
+        return jsonify({"message": "building_id and habata_id must be integers"}), 400
+
+    building = None
+    habata = None
+    if "building_id" in data:
+        building, building_error = resolve_building(building_id)
+        if building_error:
+            return jsonify(building_error[0]), building_error[1]
+        if building is None:
+            return jsonify({"message": "building_id is required when provided"}), 400
+        unavailable = building_unavailable_error(building, logistics_request)
+        if unavailable:
+            return jsonify(unavailable[0]), unavailable[1]
+
+    if "habata_id" in data:
+        habata, habata_error = resolve_habata(habata_id)
+        if habata_error:
+            return jsonify(habata_error[0]), habata_error[1]
+        if habata is None:
+            return jsonify({"message": "habata_id is required when provided"}), 400
+        unavailable = habata_unavailable_error(habata, logistics_request)
+        if unavailable:
+            return jsonify(unavailable[0]), unavailable[1]
+
+    if building:
+        assigned_location = f"Placeholder {building.building}"
+    elif "assigned_location" in data:
         assigned_location = _normalized_text(data.get("assigned_location"))
     else:
         assigned_location = _normalized_text(logistics_request.assigned_location)
@@ -386,11 +439,26 @@ def assign_request(request_id):
             "assigned_location": assigned_location,
         }), 409
 
+    previous_building_id = logistics_request.assigned_building_id
+    previous_habata_id = logistics_request.assigned_habata_id
+
     logistics_request.assigned_date = assigned_date
     logistics_request.assigned_time_slot = assigned_time_slot
-    if "assigned_location" in data:
+    if building:
+        if previous_building_id and previous_building_id != building.id:
+            release_building(previous_building_id)
+        logistics_request.assigned_building_id = building.id
         logistics_request.assigned_location = assigned_location
-    if "assigned_habata_team" in data:
+        occupy_building(building)
+    elif "assigned_location" in data:
+        logistics_request.assigned_location = assigned_location
+    if habata:
+        if previous_habata_id and previous_habata_id != habata.id:
+            release_habata(previous_habata_id)
+        logistics_request.assigned_habata_id = habata.id
+        logistics_request.assigned_habata_team = habata.name
+        occupy_habata(habata)
+    elif "assigned_habata_team" in data:
         logistics_request.assigned_habata_team = data.get("assigned_habata_team")
     if "admin_notes" in data:
         logistics_request.admin_notes = data.get("admin_notes")
@@ -402,8 +470,12 @@ def assign_request(request_id):
     ]
     if logistics_request.assigned_location:
         schedule_bits.append(f"location {logistics_request.assigned_location}")
+    if logistics_request.assigned_building_id and building:
+        schedule_bits.append(f"building {building.building}")
     if logistics_request.assigned_habata_team:
         schedule_bits.append(f"habata team {logistics_request.assigned_habata_team}")
+    if habata:
+        schedule_bits.append(f"habata phone {habata.phone}")
     notify_request_owner(
         logistics_request,
         (
@@ -487,7 +559,8 @@ def complete_request(request_id):
       completed, and only after it was scheduled and started. A buyer or
       seller cannot. A rejected or cancelled request cannot enter
       completed. On success, an unread notification is created for the
-      request owner.
+      request owner. If this request held a catalog building or habata
+      team, those rows become available again.
     security:
       - Bearer: []
     parameters:
@@ -518,6 +591,7 @@ def complete_request(request_id):
         )
 
     logistics_request.status = "completed"
+    release_request_resources(logistics_request)
     notify_request_owner(
         logistics_request,
         f"Your logistics request {logistics_request.request_code} was completed.",
