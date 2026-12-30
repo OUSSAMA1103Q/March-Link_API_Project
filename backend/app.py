@@ -75,7 +75,7 @@ def create_app():
                 "Status transitions and notification messages in this MVP are assumptions and still need market validation. "
                 "Building numbers and map positions are placeholders. Habata names and phones are fake."
             ),
-            "version": "0.5.0"
+            "version": "0.4.0"
         },
         "securityDefinitions": {
             "Bearer": {
@@ -131,7 +131,7 @@ def create_app():
         return {
             "message": "MarchéLink API is running",
             "docs": "/apidocs",
-            "version": "0.5.0"
+            "version": "0.4.0"
         }
 
     return app
