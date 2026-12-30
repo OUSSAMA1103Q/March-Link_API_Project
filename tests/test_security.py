@@ -39,7 +39,7 @@ def test_startup_refuses_missing_blank_and_default_secrets(tmp_path):
         env["PYTHONPATH"] = BACKEND
         result = subprocess.run(
             [sys.executable, "-c", "import app"],
-            cwd=BACKEND,
+            cwd=str(tmp_path),
             env=env,
             capture_output=True,
             text=True,

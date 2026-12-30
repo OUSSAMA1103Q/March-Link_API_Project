@@ -8,8 +8,10 @@ FRONTEND = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "fronte
 
 
 def test_escape_helper_encodes_single_quotes():
-    source = open(os.path.join(FRONTEND, "js", "app.js"), encoding="utf-8").read()
+    source = open(os.path.join(FRONTEND, "js", "html.js"), encoding="utf-8").read()
     assert '.replace(/\'/g, "&#39;")' in source or ".replace(/'/g, \"&#39;\")" in source
+    app_source = open(os.path.join(FRONTEND, "js", "app.js"), encoding="utf-8").read()
+    assert "window.MarcheLinkHtml.escapeHtml" in app_source
 
 
 def test_api_override_allows_only_localhost():
@@ -56,6 +58,103 @@ console.log(JSON.stringify({ local, named, remote, storedRemote }));
     assert payload["storedRemote"]["base"] == "http://127.0.0.1:5000"
 
 
+def test_map_popup_shows_html_label_as_text():
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+
+const htmlSource = fs.readFileSync(process.argv[1], "utf8");
+const mapSource = fs.readFileSync(process.argv[2], "utf8");
+const popupHtml = [];
+const markerHtml = [];
+
+function makeEl() {
+  return {
+    innerHTML: "",
+    id: "market-map",
+  };
+}
+
+const context = {
+  window: {},
+  document: {
+    getElementById: () => makeEl(),
+  },
+  setTimeout: (fn) => fn(),
+  L: {
+    divIcon: (opts) => {
+      markerHtml.push(opts.html);
+      return opts;
+    },
+    map: () => ({
+      setView() { return this; },
+      invalidateSize() {},
+    }),
+    tileLayer: () => ({ addTo() { return this; } }),
+    marker: () => ({
+      addTo() { return this; },
+      bindPopup(html) { popupHtml.push(html); return this; },
+      on() { return this; },
+    }),
+  },
+};
+context.window = context;
+vm.createContext(context);
+vm.runInContext(htmlSource, context);
+vm.runInContext(mapSource, context);
+
+const payload = '<img src=x onerror=alert(1)>';
+context.MarcheLinkMap.renderMarketMap("market-map", {
+  buildings: [{
+    id: 1,
+    building: payload,
+    name: "Name " + payload,
+    available: true,
+    latitude: 36.75,
+    longitude: 10.21,
+  }],
+});
+
+const popup = popupHtml[0] || "";
+const marker = markerHtml[0] || "";
+const textOnly = popup
+  .replace(/<br\s*\/?>/gi, " ")
+  .replace(/<\/?strong>/gi, "")
+  .replace(/<\/?em>/gi, "")
+  .replace(/&lt;/g, "<")
+  .replace(/&gt;/g, ">")
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'")
+  .replace(/&amp;/g, "&");
+
+console.log(JSON.stringify({
+  popup,
+  marker,
+  textOnly,
+  rawTagInPopup: popup.includes("<img"),
+  rawTagInMarker: marker.includes("<img"),
+}));
+"""
+    result = subprocess.run(
+        [
+            "node",
+            "-e",
+            script,
+            os.path.join(FRONTEND, "js", "html.js"),
+            os.path.join(FRONTEND, "js", "map.js"),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["rawTagInPopup"] is False
+    assert payload["rawTagInMarker"] is False
+    assert "&lt;img src=x onerror=alert(1)&gt;" in payload["popup"]
+    assert "<img src=x onerror=alert(1)>" in payload["textOnly"]
+    assert "<img" not in payload["popup"]
+
+
 def test_expired_token_helper_clears_session():
     source = open(os.path.join(FRONTEND, "js", "api.js"), encoding="utf-8").read()
     assert "tokenExpired" in source
@@ -75,7 +174,7 @@ def test_frontend_server_sets_security_headers():
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "DENY")
-            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
             self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
             super().end_headers()
 
@@ -97,6 +196,7 @@ def test_frontend_server_sets_security_headers():
         assert b"March" in body
         assert headers["x-content-type-options"] == "nosniff"
         assert headers["x-frame-options"] == "DENY"
+        assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
         csp = headers["content-security-policy"]
         assert "https://unpkg.com" in csp
         assert "tile.openstreetmap.org" in csp

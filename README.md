@@ -281,8 +281,10 @@ frontend/
 ├── index.html
 ├── css/app.css
 ├── js/
+│   ├── html.js
 │   ├── config.js
 │   ├── api.js
+│   ├── map.js
 │   └── app.js
 ├── serve.py
 └── README.md

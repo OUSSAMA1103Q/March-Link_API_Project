@@ -2,10 +2,14 @@
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
+  function escapeHtml(value) {
+    return window.MarcheLinkHtml.escapeHtml(value);
+  }
+
   function numberedIcon(label, highlighted) {
     return L.divIcon({
       className: "building-marker" + (highlighted ? " highlighted" : ""),
-      html: "<span>" + String(label) + "</span>",
+      html: "<span>" + escapeHtml(label) + "</span>",
       iconSize: [36, 36],
       iconAnchor: [18, 18],
     });
@@ -41,11 +45,11 @@
       const availability = building.available ? "Available" : "Unavailable";
       marker.bindPopup(
         "<strong>" +
-          building.building +
+          escapeHtml(building.building) +
           "</strong><br>" +
-          building.name +
+          escapeHtml(building.name) +
           "<br>" +
-          availability +
+          escapeHtml(availability) +
           "<br><em>Placeholder position</em>"
       );
       if (selectable && onSelect) {
