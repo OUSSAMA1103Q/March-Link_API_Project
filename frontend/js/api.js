@@ -122,6 +122,7 @@
     listBuildings: () => request("/api/buildings"),
     listAdminBuildings: () => request("/api/admin/buildings"),
     listHabata: () => request("/api/habata"),
+    getRequestWeather: (id) => request("/api/requests/" + id + "/weather"),
     listNotifications: () => request("/api/notifications"),
     markNotificationRead: (id) =>
       request("/api/notifications/" + id + "/read", { method: "POST", body: {} }),

@@ -638,6 +638,10 @@
         }
         ${item.status === "approved" ? `<div class="alert info">This request is approved and waiting for a date and time. The schedule is not reserved yet.</div>` : ""}
         <section class="panel">${requestDetails(item)}</section>
+        <section class="panel" id="weather-panel">
+          <h2>Weather for the visit date</h2>
+          <p class="muted" id="weather-body">Loading forecast…</p>
+        </section>
         <section class="panel">
           <h2>Assigned building on the map</h2>
           <p class="muted">Bir El Kassaa is shown around an approximate map center. Numbered markers are placeholder buildings, not official positions.</p>
@@ -657,6 +661,7 @@
       }
       if (isAdmin()) bindAdminActions(item);
       await paintRequestMap(item);
+      await paintRequestWeather(item);
     } catch (err) {
       if (!handleAuthError(err)) errorView(err.status === 404 ? "This request was not found." : err.message);
     }
@@ -969,6 +974,32 @@
     } catch (err) {
       if (handleAuthError(err)) return;
       if (summary) summary.textContent = err.message;
+    }
+  }
+
+  async function paintRequestWeather(item) {
+    const body = document.getElementById("weather-body");
+    if (!body) return;
+    try {
+      const data = await API.getRequestWeather(item.id);
+      if (!data.available) {
+        body.innerHTML = `<div class="alert info">${escapeHtml(data.message || "No forecast is available for this date.")}</div>`;
+        return;
+      }
+      const forecast = data.forecast || {};
+      body.innerHTML = `
+        <div class="alert success">
+          ${escapeHtml(data.date)} · ${escapeHtml(forecast.summary || "Forecast")}
+          · max ${dash(forecast.temperature_2m_max)}°C
+          · min ${dash(forecast.temperature_2m_min)}°C
+          · rain ${dash(forecast.precipitation_sum)} mm
+          · wind ${dash(forecast.wind_speed_10m_max)} km/h
+        </div>
+        <p class="muted">Source: Open-Meteo. ${escapeHtml(data.map_center_note || "")}</p>
+      `;
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      body.innerHTML = `<div class="alert info">${escapeHtml(err.message || "The weather forecast could not be loaded. The rest of the app still works.")}</div>`;
     }
   }
 
