@@ -57,7 +57,7 @@ pip install pytest
 pytest tests
 ```
 
-These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message and `flask db upgrade` on a clean SQLite database. They do not replace the existing Postman collection. That collection stays local because `postman/` is gitignored. Duplicate registration now returns `Unable to complete registration` instead of saying that an email is already registered.
+These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message and `flask db upgrade` on a clean SQLite database. They do not replace the Postman collection in `api-tests/`. That collection expects `Unable to complete registration` for a duplicate register. Passwords in the committed environment are empty. `postman/` stays gitignored for extra local copies.
 
 ## Local admin account
 
@@ -325,6 +325,10 @@ backend/
 ├── Dockerfile
 ├── .dockerignore
 └── .env.example
+api-tests/
+├── MarcheLink.postman_collection.json
+├── MarcheLink.local.postman_environment.json
+└── README.md
 docs/
 ├── architecture.md
 ├── class-diagram.md

@@ -1,0 +1,4326 @@
+{
+  "info": {
+    "_postman_id": "7312a9c8-bb23-4b2e-a3c2-b5177af41fd3",
+    "name": "MarcheLink",
+    "description": "March\u00e9Link wholesale-market logistics API.\n\nImport this collection with MarcheLink.local.postman_environment.json. Set admin_email and admin_password before a run. The collection does not store an admin password.\n\nFolders: Status, Authentication, Logistics Requests, Admin Management, Notifications. Run them in that order. Scripts save buyer_token, seller_token, admin_token, and request_id.\n\nStatus transitions, schedule conflict, cancel, and notification messages in this MVP are assumptions and still need market validation.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "function setVar(key, value) {",
+          "  pm.collectionVariables.set(key, value);",
+          "  try { pm.environment.set(key, value); } catch (e) {}",
+          "}",
+          "",
+          "function isoDate(daysFromNow) {",
+          "  const d = new Date();",
+          "  d.setUTCDate(d.getUTCDate() + daysFromNow);",
+          "  return d.toISOString().slice(0, 10);",
+          "}",
+          "",
+          "if (!pm.variables.get(\"run_id\")) {",
+          "  const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+          "  setVar(\"run_id\", runId);",
+          "  setVar(\"buyer_email\", \"buyer.\" + runId + \"@example.test\");",
+          "  setVar(\"seller_email\", \"seller.\" + runId + \"@example.test\");",
+          "  setVar(\"buyer_password\", \"BuyerTest-\" + runId);",
+          "  setVar(\"seller_password\", \"SellerTest-\" + runId);",
+          "  setVar(\"expected_date\", isoDate(3));",
+          "  setVar(\"assigned_date\", isoDate(4));",
+          "  setVar(\"rejection_reason\", \"Requested slot is not available for this product.\");",
+          "  setVar(\"assigned_location\", \"Container C-12-\" + runId);",
+          "  setVar(\"alt_location\", \"Container C-18-\" + runId);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:5000"
+    },
+    {
+      "key": "buyer_token",
+      "value": ""
+    },
+    {
+      "key": "seller_token",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "request_id",
+      "value": ""
+    },
+    {
+      "key": "admin_email",
+      "value": ""
+    },
+    {
+      "key": "admin_password",
+      "value": ""
+    },
+    {
+      "key": "buyer_email",
+      "value": ""
+    },
+    {
+      "key": "buyer_password",
+      "value": ""
+    },
+    {
+      "key": "seller_email",
+      "value": ""
+    },
+    {
+      "key": "seller_password",
+      "value": ""
+    },
+    {
+      "key": "buyer_id",
+      "value": ""
+    },
+    {
+      "key": "seller_id",
+      "value": ""
+    },
+    {
+      "key": "admin_id",
+      "value": ""
+    },
+    {
+      "key": "reject_request_id",
+      "value": ""
+    },
+    {
+      "key": "cancel_request_id",
+      "value": ""
+    },
+    {
+      "key": "isolation_request_id",
+      "value": ""
+    },
+    {
+      "key": "conflict_request_id",
+      "value": ""
+    },
+    {
+      "key": "buyer_notification_id",
+      "value": ""
+    },
+    {
+      "key": "seller_notification_id",
+      "value": ""
+    },
+    {
+      "key": "expected_date",
+      "value": ""
+    },
+    {
+      "key": "assigned_date",
+      "value": ""
+    },
+    {
+      "key": "rejection_reason",
+      "value": ""
+    },
+    {
+      "key": "run_id",
+      "value": ""
+    },
+    {
+      "key": "assigned_location",
+      "value": ""
+    },
+    {
+      "key": "alt_location",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Status",
+      "description": "Public API status. GET / confirms the service is running.",
+      "item": [
+        {
+          "name": "API status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": []
+            },
+            "description": "Method: GET\nURL: {{base_url}}/\nHeaders: (none)\nAuth: None\nExample body:\n(none)\n\nExpected success: 200 with message, docs path, and version 0.4.0.\nExpected errors:\n- No authentication error. This route is public.\n\nUse this request to confirm the API is up before the rest of the collection."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API is running\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"March\u00e9Link API is running\");",
+                  "  pm.expect(json.docs).to.eql(\"/apidocs\");",
+                  "  pm.expect(json.version).to.eql(\"0.4.0\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "description": "Register, login, and get current user. Includes invalid credentials and blocked admin registration.",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"full_name\": \"Postman Buyer\",\n  \"email\": \"{{buyer_email}}\",\n  \"phone\": \"20000001\",\n  \"password\": \"{{buyer_password}}\",\n  \"role\": \"buyer\"\n}\n\nExpected success: 201 with the created buyer. Password hash is not returned.\nExpected errors:\n- 400 Missing required fields\n- 400 Admin accounts cannot be created through public registration\n- 400 role must be buyer or seller\n- 400 Unable to complete registration\n\nPrimary register request. Email and password come from run variables.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Postman Buyer\",\n  \"email\": \"{{buyer_email}}\",\n  \"phone\": \"20000001\",\n  \"password\": \"{{buyer_password}}\",\n  \"role\": \"buyer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Buyer registration succeeds\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"User created\");",
+                  "  pm.expect(json.user.role).to.eql(\"buyer\");",
+                  "  pm.expect(json.user.email).to.eql(pm.variables.get(\"buyer_email\"));",
+                  "  pm.expect(json.user).to.not.have.property(\"password_hash\");",
+                  "  pm.expect(json.user.id).to.exist;",
+                  "  setVar(\"buyer_id\", String(json.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"full_name\": \"Postman Seller\",\n  \"email\": \"{{seller_email}}\",\n  \"phone\": \"20000002\",\n  \"password\": \"{{seller_password}}\",\n  \"role\": \"seller\"\n}\n\nExpected success: 201 with the created seller.\nExpected errors:\n- 400 if the email is already registered or the role is not allowed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Postman Seller\",\n  \"email\": \"{{seller_email}}\",\n  \"phone\": \"20000002\",\n  \"password\": \"{{seller_password}}\",\n  \"role\": \"seller\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Seller registration succeeds\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.user.role).to.eql(\"seller\");",
+                  "  pm.expect(json.user.email).to.eql(pm.variables.get(\"seller_email\"));",
+                  "  setVar(\"seller_id\", String(json.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"missing.fields@example.test\"\n}\n\nExpected success: Not expected. This request sends invalid data.\nExpected errors:\n- 400 Missing required fields",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"missing.fields@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Register requires full_name, email, and password\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Missing required fields\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register admin rejected",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"full_name\": \"Public Admin\",\n  \"email\": \"admin.public.{{run_id}}@example.test\",\n  \"password\": \"AdminPublic-{{run_id}}\",\n  \"role\": \"admin\"\n}\n\nExpected success: Not expected. Public registration cannot create an admin.\nExpected errors:\n- 400 Admin accounts cannot be created through public registration",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Public Admin\",\n  \"email\": \"admin.public.{{run_id}}@example.test\",\n  \"password\": \"AdminPublic-{{run_id}}\",\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Public admin registration is rejected\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin accounts cannot be created through public registration\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register invalid role",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"full_name\": \"Unknown Role\",\n  \"email\": \"role.{{run_id}}@example.test\",\n  \"password\": \"RoleTest-{{run_id}}\",\n  \"role\": \"driver\"\n}\n\nExpected success: Not expected. Only buyer or seller can register.\nExpected errors:\n- 400 role must be buyer or seller",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Unknown Role\",\n  \"email\": \"role.{{run_id}}@example.test\",\n  \"password\": \"RoleTest-{{run_id}}\",\n  \"role\": \"driver\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Unknown role is rejected\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"role must be buyer or seller\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register duplicate email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/register\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"full_name\": \"Duplicate Buyer\",\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"{{buyer_password}}\",\n  \"role\": \"buyer\"\n}\n\nExpected success: Not expected. The buyer email was already registered.\nExpected errors:\n- 400 Unable to complete registration",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Duplicate Buyer\",\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"{{buyer_password}}\",\n  \"role\": \"buyer\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Duplicate email is rejected\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Unable to complete registration\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/login\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"{{buyer_email}}\"\n}\n\nExpected success: Not expected. Password is missing.\nExpected errors:\n- 400 Email and password required",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{buyer_email}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login requires email and password\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Email and password required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login invalid credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/login\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"wrong-password\"\n}\n\nExpected success: Not expected. The password is wrong.\nExpected errors:\n- 401 Invalid email or password\n- 403 Account is disabled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid credentials return 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Invalid email or password\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/login\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"{{buyer_password}}\"\n}\n\nExpected success: 200 with access_token and the buyer user record. Script saves buyer_token.\nExpected errors:\n- 400 Email and password required\n- 401 Invalid email or password\n- 403 Account is disabled\n\nPrimary login request for the buyer account created above.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{buyer_email}}\",\n  \"password\": \"{{buyer_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Buyer login returns a JWT\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.access_token).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(json.user.role).to.eql(\"buyer\");",
+                  "  pm.expect(json.user.email).to.eql(pm.variables.get(\"buyer_email\"));",
+                  "  setVar(\"buyer_token\", json.access_token);",
+                  "  setVar(\"buyer_id\", String(json.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login seller",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/login\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"{{seller_email}}\",\n  \"password\": \"{{seller_password}}\"\n}\n\nExpected success: 200 with access_token. Script saves seller_token.\nExpected errors:\n- 401 Invalid email or password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{seller_email}}\",\n  \"password\": \"{{seller_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Seller login returns a JWT\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.access_token).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(json.user.role).to.eql(\"seller\");",
+                  "  setVar(\"seller_token\", json.access_token);",
+                  "  setVar(\"seller_id\", String(json.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/auth/login\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}\n\nExpected success: 200 with access_token. Script saves admin_token.\nExpected errors:\n- 401 if admin_email or admin_password is wrong or unset\n\nSet admin_email and admin_password in the environment. The collection does not store the admin password.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Admin login returns a JWT\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.access_token).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(json.user.role).to.eql(\"admin\");",
+                  "  setVar(\"admin_token\", json.access_token);",
+                  "  setVar(\"admin_id\", String(json.user.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/auth/me\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with the buyer profile.\nExpected errors:\n- 401 Missing or invalid token\n- 404 User not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Current user is the buyer\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.role).to.eql(\"buyer\");",
+                  "  pm.expect(String(json.id)).to.eql(pm.variables.get(\"buyer_id\"));",
+                  "  pm.expect(json.email).to.eql(pm.variables.get(\"buyer_email\"));",
+                  "  pm.expect(json).to.not.have.property(\"password_hash\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user seller",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/auth/me\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: 200 with the seller profile.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Current user is the seller\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.role).to.eql(\"seller\");",
+                  "  pm.expect(String(json.id)).to.eql(pm.variables.get(\"seller_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/auth/me\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with the admin profile.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Current user is the admin\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.role).to.eql(\"admin\");",
+                  "  pm.expect(String(json.id)).to.eql(pm.variables.get(\"admin_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/auth/me\nHeaders: (none)\nAuth: None\nExample body:\n(none)\n\nExpected success: Not expected. No token is sent.\nExpected errors:\n- 401 Missing Authorization Header"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing JWT returns 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Logistics Requests",
+      "description": "Create, list mine, get by ID, and cancel submitted. Includes invalid request data and owner isolation.",
+      "item": [
+        {
+          "name": "Create without token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json\nAuth: None\nExample body:\n{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 120,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"08:00-10:00\",\n  \"vehicle_plate\": \"123 TUN 4567\",\n  \"vehicle_type\": \"truck\"\n}\n\nExpected success: Not expected. No token is sent.\nExpected errors:\n- 401 Missing Authorization Header",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 120,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"08:00-10:00\",\n  \"vehicle_plate\": \"123 TUN 4567\",\n  \"vehicle_type\": \"truck\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Create request without JWT returns 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 120,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"08:00-10:00\",\n  \"vehicle_plate\": \"123 TUN 4567\",\n  \"vehicle_type\": \"truck\"\n}\n\nExpected success: 201 with status submitted. Script saves request_id.\nExpected errors:\n- 400 Missing required fields\n- 400 operation_type must be 'bring' or 'collect'\n- 400 expected_date must be YYYY-MM-DD\n- 401 Missing or invalid token\n\nPrimary create request. Later folders reuse request_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 120,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"08:00-10:00\",\n  \"vehicle_plate\": \"123 TUN 4567\",\n  \"vehicle_type\": \"truck\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Buyer request starts as submitted\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request created\");",
+                  "  pm.expect(json.request.status).to.eql(\"submitted\");",
+                  "  pm.expect(json.request.operation_type).to.eql(\"bring\");",
+                  "  pm.expect(json.request.product_name).to.eql(\"Tomatoes\");",
+                  "  pm.expect(String(json.request.user_id)).to.eql(pm.variables.get(\"buyer_id\"));",
+                  "  pm.expect(json.request.request_code).to.match(/^ML-/);",
+                  "  setVar(\"request_id\", String(json.request.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create seller request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n{\n  \"operation_type\": \"collect\",\n  \"product_name\": \"Peppers\",\n  \"quantity\": 40,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"10:00-12:00\"\n}\n\nExpected success: 201 with status submitted. Script saves reject_request_id.\nExpected errors:\n- 400 validation error\n- 401 Missing or invalid token\n\nUsed later by admin reject.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"collect\",\n  \"product_name\": \"Peppers\",\n  \"quantity\": 40,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\",\n  \"preferred_time_slot\": \"10:00-12:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Seller request starts as submitted\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.request.status).to.eql(\"submitted\");",
+                  "  pm.expect(json.request.operation_type).to.eql(\"collect\");",
+                  "  pm.expect(String(json.request.user_id)).to.eql(pm.variables.get(\"seller_id\"));",
+                  "  setVar(\"reject_request_id\", String(json.request.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create cancel candidate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Onions\",\n  \"quantity\": 25,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}\n\nExpected success: 201 with status submitted. Script saves cancel_request_id.\nExpected errors:\n- 400 validation error\n- 401 Missing or invalid token",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Onions\",\n  \"quantity\": 25,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Cancel candidate starts as submitted\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.request.status).to.eql(\"submitted\");",
+                  "  setVar(\"cancel_request_id\", String(json.request.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create isolation candidate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"operation_type\": \"collect\",\n  \"product_name\": \"Potatoes\",\n  \"quantity\": 18,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}\n\nExpected success: 201 with status submitted. Script saves isolation_request_id.\nExpected errors:\n- 400 validation error\n- 401 Missing or invalid token\n\nKept submitted so another user can try to cancel it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"collect\",\n  \"product_name\": \"Potatoes\",\n  \"quantity\": 18,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Isolation candidate starts as submitted\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.request.status).to.eql(\"submitted\");",
+                  "  setVar(\"isolation_request_id\", String(json.request.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"product_name\": \"Tomatoes\"\n}\n\nExpected success: Not expected. Required fields are missing.\nExpected errors:\n- 400 Missing required fields",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_name\": \"Tomatoes\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing required fields return 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Missing required fields\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invalid operation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"operation_type\": \"store\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 10,\n  \"expected_date\": \"{{expected_date}}\"\n}\n\nExpected success: Not expected. operation_type is invalid.\nExpected errors:\n- 400 operation_type must be 'bring' or 'collect'",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"store\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 10,\n  \"expected_date\": \"{{expected_date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid operation_type returns 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"operation_type must be 'bring' or 'collect'\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create invalid date",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 10,\n  \"expected_date\": \"05-01-2027\"\n}\n\nExpected success: Not expected. Date format is invalid.\nExpected errors:\n- 400 expected_date must be YYYY-MM-DD",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Tomatoes\",\n  \"quantity\": 10,\n  \"expected_date\": \"05-01-2027\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid expected_date returns 400\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"expected_date must be YYYY-MM-DD\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List mine",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with count and the buyer's requests, newest first.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer list includes own requests only\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.count).to.be.at.least(1);",
+                  "  const ids = json.requests.map((item) => String(item.id));",
+                  "  pm.expect(ids).to.include(pm.variables.get(\"request_id\"));",
+                  "  pm.expect(ids).to.not.include(pm.variables.get(\"reject_request_id\"));",
+                  "  json.requests.forEach((item) => {",
+                  "    pm.expect(String(item.user_id)).to.eql(pm.variables.get(\"buyer_id\"));",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List mine seller",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: 200 with the seller's own requests.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Seller list does not include the buyer request\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  const ids = json.requests.map((item) => String(item.id));",
+                  "  pm.expect(ids).to.include(pm.variables.get(\"reject_request_id\"));",
+                  "  pm.expect(ids).to.not.include(pm.variables.get(\"request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{request_id}}"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests/{{request_id}}\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with the request record.\nExpected errors:\n- 401 Missing or invalid token\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer can read own request\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(String(json.id)).to.eql(pm.variables.get(\"request_id\"));",
+                  "  pm.expect(json.status).to.eql(\"submitted\");",
+                  "  pm.expect(json.product_name).to.eql(\"Tomatoes\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get by ID seller cannot read buyer request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{request_id}}"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests/{{request_id}}\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Another buyer or seller cannot read this request.\nExpected errors:\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Another user receives 404 for a hidden request\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Request not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get by ID admin can read buyer request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{request_id}}"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests/{{request_id}}\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 because admins can read any request.\nExpected errors:\n- 401 Missing or invalid token\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin can read any request through the owner route\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(String(pm.response.json().id)).to.eql(pm.variables.get(\"request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/999999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "999999999"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/requests/999999999\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: Not expected. The id does not exist.\nExpected errors:\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing request returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Request not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller cannot cancel buyer request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{isolation_request_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{isolation_request_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests/{{isolation_request_id}}/cancel\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Another user's request is hidden.\nExpected errors:\n- 401 Missing or invalid token\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Another user cannot cancel the owner request\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Request not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel submitted",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{cancel_request_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{cancel_request_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests/{{cancel_request_id}}/cancel\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with status cancelled. Creates an unread notification for the owner.\nExpected errors:\n- 400 Only submitted requests can be cancelled\n- 401 Missing or invalid token\n- 404 Request not found\n\nMVP assumption: cancel is allowed only while the request is submitted."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner can cancel a submitted request\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request cancelled\");",
+                  "  pm.expect(json.request.status).to.eql(\"cancelled\");",
+                  "  pm.expect(String(json.request.id)).to.eql(pm.variables.get(\"cancel_request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel missing request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/999999999/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "999999999",
+                "cancel"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests/999999999/cancel\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: Not expected. The id does not exist.\nExpected errors:\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cancel missing request returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Request not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin Management",
+      "description": "List all, approve, reject, schedule, start, and complete. Includes buyer and seller blocks, status transitions, cancellation after approval, and schedule conflict 409. GET /api/admin/requests/<id> is included because the live API exposes it.",
+      "item": [
+        {
+          "name": "List all without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests\nHeaders: (none)\nAuth: None\nExample body:\n(none)\n\nExpected success: Not expected. No token is sent.\nExpected errors:\n- 401 Missing Authorization Header"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin list without JWT returns 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer cannot list all",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Buyer tokens cannot use admin routes.\nExpected errors:\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer is blocked from admin list\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller cannot list all",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Seller tokens cannot use admin routes.\nExpected errors:\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Seller is blocked from admin list\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer cannot approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "approve"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/approve\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{}\n\nExpected success: Not expected. Approve is admin only.\nExpected errors:\n- 403 Admin access required",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer cannot approve a request\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller cannot reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{reject_request_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{reject_request_id}}",
+                "reject"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{reject_request_id}}/reject\nHeaders: Content-Type: application/json, Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n{\n  \"reason\": \"Seller should not reject\"\n}\n\nExpected success: Not expected. Reject is admin only.\nExpected errors:\n- 403 Admin access required",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Seller should not reject\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Seller cannot reject a request\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer cannot schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}\n\nExpected success: Not expected. Schedule is admin only.\nExpected errors:\n- 403 Admin access required",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer cannot schedule a request\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List all",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with every logistics request.\nExpected errors:\n- 401 Missing or invalid token\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin can list every logistics request\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.count).to.be.at.least(1);",
+                  "  const ids = json.requests.map((item) => String(item.id));",
+                  "  pm.expect(ids).to.include(pm.variables.get(\"request_id\"));",
+                  "  pm.expect(ids).to.include(pm.variables.get(\"reject_request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List all submitted",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests?status=submitted",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "submitted"
+                }
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests?status=submitted\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with only submitted requests.\nExpected errors:\n- 401 Missing or invalid token\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin can filter requests by status\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  json.requests.forEach((item) => {",
+                  "    pm.expect(item.status).to.eql(\"submitted\");",
+                  "  });",
+                  "  const ids = json.requests.map((item) => String(item.id));",
+                  "  pm.expect(ids).to.include(pm.variables.get(\"request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin get by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests/{{request_id}}\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with the request record. This live admin route is included because the running API exposes it.\nExpected errors:\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin can get any request by id\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(String(json.id)).to.eql(pm.variables.get(\"request_id\"));",
+                  "  pm.expect(json.status).to.eql(\"submitted\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin get missing request",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/999999999",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "999999999"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/admin/requests/999999999\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: Not expected. The id does not exist.\nExpected errors:\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin get missing request returns 404\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Request not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject without reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{reject_request_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{reject_request_id}}",
+                "reject"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{reject_request_id}}/reject\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{}\n\nExpected success: Not expected. Reason is missing.\nExpected errors:\n- 400 Rejection reason is required",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Reject requires a reason\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Rejection reason is required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule submitted request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}\n\nExpected success: Not expected. The request is still submitted.\nExpected errors:\n- 400 Only approved requests can be scheduled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Submitted request cannot be scheduled\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Only approved requests can be scheduled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"submitted\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "approve"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/approve\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"admin_notes\": \"Approved in Postman collection run\"\n}\n\nExpected success: 200 with status approved. Creates an unread notification for the owner.\nExpected errors:\n- 400 Only submitted requests can be approved\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"admin_notes\": \"Approved in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Submitted request is approved\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request approved\");",
+                  "  pm.expect(json.request.status).to.eql(\"approved\");",
+                  "  pm.expect(json.request.admin_notes).to.eql(\"Approved in Postman collection run\");",
+                  "  pm.expect(String(json.request.id)).to.eql(pm.variables.get(\"request_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve already approved request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "approve"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/approve\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{}\n\nExpected success: Not expected. The request is already approved.\nExpected errors:\n- 400 Only submitted requests can be approved",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Approved request cannot be approved again\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Only submitted requests can be approved\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"approved\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner cannot cancel approved request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests/{{request_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests",
+                "{{request_id}}",
+                "cancel"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests/{{request_id}}/cancel\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Cancel after approval is refused.\nExpected errors:\n- 400 Only submitted requests can be cancelled\n\nCancellation restriction after the request leaves submitted."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner can cancel only while the request is submitted\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Only submitted requests can be cancelled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"approved\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{}\n\nExpected success: Not expected. assigned_date and assigned_time_slot are missing.\nExpected errors:\n- 400 assigned_date and assigned_time_slot are required to schedule a request",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Schedule requires date and time slot\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"assigned_date and assigned_time_slot are required to schedule a request\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}\n\nExpected success: 200 with status scheduled. Creates an unread notification for the owner.\nExpected errors:\n- 400 validation error or request cannot be scheduled\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found\n- 409 Another scheduled request already uses this date, time slot, and location\n\nLive path is POST /api/admin/requests/<id>/assign.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Approved request is scheduled\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request scheduled\");",
+                  "  pm.expect(json.request.status).to.eql(\"scheduled\");",
+                  "  pm.expect(json.request.assigned_date).to.eql(pm.variables.get(\"assigned_date\"));",
+                  "  pm.expect(json.request.assigned_time_slot).to.eql(\"08:00-10:00\");",
+                  "  pm.expect(json.request.assigned_location).to.eql(pm.variables.get(\"assigned_location\"));",
+                  "  pm.expect(json.request.assigned_habata_team).to.eql(\"Habata Team A\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create conflict request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/requests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "requests"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/requests\nHeaders: Content-Type: application/json, Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Carrots\",\n  \"quantity\": 30,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}\n\nExpected success: 201 with status submitted. Script saves conflict_request_id.\nExpected errors:\n- 400 validation error\n- 401 Missing or invalid token\n\nHelper request used to prove the schedule conflict rule.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operation_type\": \"bring\",\n  \"product_name\": \"Carrots\",\n  \"quantity\": 30,\n  \"unit\": \"kg\",\n  \"expected_date\": \"{{expected_date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Conflict candidate starts as submitted\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.request.status).to.eql(\"submitted\");",
+                  "  setVar(\"conflict_request_id\", String(json.request.id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve conflict request",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{conflict_request_id}}/approve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{conflict_request_id}}",
+                "approve"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{conflict_request_id}}/approve\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{}\n\nExpected success: 200 with status approved.\nExpected errors:\n- 400 if the request is not submitted",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Conflict candidate is approved\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().request.status).to.eql(\"approved\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule conflict 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{conflict_request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{conflict_request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{conflict_request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\"\n}\n\nExpected success: Not expected. The slot is already held by request_id.\nExpected errors:\n- 409 Another scheduled request already uses this date, time slot, and location\n\nMVP assumption: uniqueness applies when a location is set.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Shared date, time slot, and location return 409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Another scheduled request already uses this date, time slot, and location\");",
+                  "  pm.expect(String(json.conflict_request_id)).to.eql(pm.variables.get(\"request_id\"));",
+                  "  pm.expect(json.assigned_date).to.eql(pm.variables.get(\"assigned_date\"));",
+                  "  pm.expect(json.assigned_time_slot).to.eql(\"08:00-10:00\");",
+                  "  pm.expect(json.assigned_location).to.eql(pm.variables.get(\"assigned_location\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule conflict request different location",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{conflict_request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{conflict_request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{conflict_request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{alt_location}}\",\n  \"assigned_habata_team\": \"Habata Team B\"\n}\n\nExpected success: 200 with status scheduled at a different location.\nExpected errors:\n- 409 if the location is also taken",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{alt_location}}\",\n  \"assigned_habata_team\": \"Habata Team B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Same date and slot can be scheduled at a different location\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.request.status).to.eql(\"scheduled\");",
+                  "  pm.expect(json.request.assigned_location).to.eql(pm.variables.get(\"alt_location\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Buyer cannot start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "start"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/start\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Start is admin only.\nExpected errors:\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Buyer cannot move a request to in_progress\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller cannot complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "complete"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/complete\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Complete is admin only.\nExpected errors:\n- 403 Admin access required"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Seller cannot move a request to completed\", function () {",
+                  "  pm.response.to.have.status(403);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Admin access required\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start without token",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "start"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/start\nHeaders: (none)\nAuth: None\nExample body:\n(none)\n\nExpected success: Not expected. No token is sent.\nExpected errors:\n- 401 Missing Authorization Header"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Start without JWT returns 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete scheduled request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "complete"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/complete\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Complete requires in_progress.\nExpected errors:\n- 400 Only in_progress requests can be moved to completed"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"A scheduled request cannot skip in_progress\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Only in_progress requests can be moved to completed\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"scheduled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "start"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/start\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with status in_progress. Creates an unread notification for the owner.\nExpected errors:\n- 400 Only scheduled requests can be moved to in_progress\n- 400 Rejected or cancelled requests cannot enter in_progress or completed\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin moves a scheduled request to in_progress\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request is now in progress\");",
+                  "  pm.expect(json.request.status).to.eql(\"in_progress\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{request_id}}/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{request_id}}",
+                "complete"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{request_id}}/complete\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with status completed. Creates an unread notification for the owner.\nExpected errors:\n- 400 Only in_progress requests can be moved to completed\n- 400 Rejected or cancelled requests cannot enter in_progress or completed\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin moves an in_progress request to completed\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request completed\");",
+                  "  pm.expect(json.request.status).to.eql(\"completed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{reject_request_id}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{reject_request_id}}",
+                "reject"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{reject_request_id}}/reject\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"reason\": \"{{rejection_reason}}\",\n  \"admin_notes\": \"Rejected in Postman collection run\"\n}\n\nExpected success: 200 with status rejected. Creates an unread notification that includes the reason.\nExpected errors:\n- 400 Rejection reason is required\n- 400 Only submitted requests can be rejected\n- 401 Missing or invalid token\n- 403 Admin access required\n- 404 Request not found",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{rejection_reason}}\",\n  \"admin_notes\": \"Rejected in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Submitted request is rejected with a reason\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Logistics request rejected\");",
+                  "  pm.expect(json.request.status).to.eql(\"rejected\");",
+                  "  pm.expect(json.request.rejection_reason).to.eql(pm.variables.get(\"rejection_reason\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Schedule rejected request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{reject_request_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{reject_request_id}}",
+                "assign"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{reject_request_id}}/assign\nHeaders: Content-Type: application/json, Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}\n\nExpected success: Not expected. Rejected requests cannot be scheduled.\nExpected errors:\n- 400 Rejected requests cannot be scheduled",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assigned_date\": \"{{assigned_date}}\",\n  \"assigned_time_slot\": \"08:00-10:00\",\n  \"assigned_location\": \"{{assigned_location}}\",\n  \"assigned_habata_team\": \"Habata Team A\",\n  \"admin_notes\": \"Scheduled in Postman collection run\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rejected request cannot be scheduled\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Rejected requests cannot be scheduled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"rejected\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start rejected request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{reject_request_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{reject_request_id}}",
+                "start"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{reject_request_id}}/start\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Rejected requests cannot enter in_progress.\nExpected errors:\n- 400 Rejected or cancelled requests cannot enter in_progress or completed"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Rejected request cannot enter in_progress\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.include(\"Rejected or cancelled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"rejected\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start cancelled request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{cancel_request_id}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{cancel_request_id}}",
+                "start"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{cancel_request_id}}/start\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Cancelled requests cannot enter in_progress.\nExpected errors:\n- 400 Rejected or cancelled requests cannot enter in_progress or completed"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cancelled request cannot enter in_progress\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.include(\"Rejected or cancelled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"cancelled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete cancelled request fails",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/admin/requests/{{cancel_request_id}}/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "requests",
+                "{{cancel_request_id}}",
+                "complete"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/admin/requests/{{cancel_request_id}}/complete\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Cancelled requests cannot enter completed.\nExpected errors:\n- 400 Rejected or cancelled requests cannot enter in_progress or completed"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cancelled request cannot enter completed\", function () {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().message).to.include(\"Rejected or cancelled\");",
+                  "  pm.expect(pm.response.json().status).to.eql(\"cancelled\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "description": "List and mark as read. Checks notices created after approve, reject, schedule, start, complete, and cancel.",
+      "item": [
+        {
+          "name": "List without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/notifications\nHeaders: (none)\nAuth: None\nExample body:\n(none)\n\nExpected success: Not expected. No token is sent.\nExpected errors:\n- 401 Missing Authorization Header"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"List notifications without JWT returns 401\", function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/notifications\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with the buyer's notifications, newest first.\nExpected errors:\n- 401 Missing or invalid token\n- 403 Account is disabled\n- 404 User not found\n\nChecks notices created by earlier approve, schedule, start, complete, and cancel actions."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Buyer sees notifications after approve, schedule, start, complete, and cancel\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.count).to.be.at.least(5);",
+                  "  const own = json.notifications.filter((item) => String(item.user_id) === pm.variables.get(\"buyer_id\"));",
+                  "  pm.expect(own.length).to.eql(json.notifications.length);",
+                  "  const main = own.filter((item) => String(item.request_id) === pm.variables.get(\"request_id\"));",
+                  "  const cancelled = own.filter((item) => String(item.request_id) === pm.variables.get(\"cancel_request_id\"));",
+                  "  const messages = main.map((item) => item.message).join(\" \");",
+                  "  pm.expect(messages).to.include(\"approved\");",
+                  "  pm.expect(messages).to.include(\"scheduled\");",
+                  "  pm.expect(messages).to.include(\"in progress\");",
+                  "  pm.expect(messages).to.include(\"completed\");",
+                  "  pm.expect(cancelled.length).to.eql(1);",
+                  "  pm.expect(cancelled[0].message).to.include(\"cancelled\");",
+                  "  pm.expect(cancelled[0].is_read).to.eql(false);",
+                  "  pm.expect(main[0].id).to.exist;",
+                  "  setVar(\"buyer_notification_id\", String(cancelled[0].id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List seller notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/notifications\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: 200 with only the seller's notifications.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function setVar(key, value) {",
+                  "  pm.collectionVariables.set(key, value);",
+                  "  try { pm.environment.set(key, value); } catch (e) {}",
+                  "}",
+                  "pm.test(\"Seller sees the rejection notification and not the buyer notices\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  json.notifications.forEach((item) => {",
+                  "    pm.expect(String(item.user_id)).to.eql(pm.variables.get(\"seller_id\"));",
+                  "  });",
+                  "  const rejected = json.notifications.filter((item) => String(item.request_id) === pm.variables.get(\"reject_request_id\"));",
+                  "  pm.expect(rejected.length).to.be.at.least(1);",
+                  "  pm.expect(rejected[0].message).to.include(\"rejected\");",
+                  "  pm.expect(rejected[0].message).to.include(pm.variables.get(\"rejection_reason\"));",
+                  "  const buyerLeak = json.notifications.filter((item) => String(item.request_id) === pm.variables.get(\"request_id\"));",
+                  "  pm.expect(buyerLeak.length).to.eql(0);",
+                  "  setVar(\"seller_notification_id\", String(rejected[0].id));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List admin notifications",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{admin_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/notifications\nHeaders: Authorization: Bearer {{admin_token}}\nAuth: Bearer {{admin_token}}\nExample body:\n(none)\n\nExpected success: 200 with only the admin's own notifications.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Admin inbox stays limited to the admin\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  json.notifications.forEach((item) => {",
+                  "    pm.expect(String(item.user_id)).to.eql(pm.variables.get(\"admin_id\"));",
+                  "  });",
+                  "  const buyerLeak = json.notifications.filter((item) => String(item.request_id) === pm.variables.get(\"request_id\"));",
+                  "  pm.expect(buyerLeak.length).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seller cannot mark buyer notification read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{seller_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{seller_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications/{{buyer_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{buyer_notification_id}}",
+                "read"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/notifications/{{buyer_notification_id}}/read\nHeaders: Authorization: Bearer {{seller_token}}\nAuth: Bearer {{seller_token}}\nExample body:\n(none)\n\nExpected success: Not expected. Another user's notification is hidden.\nExpected errors:\n- 401 Missing or invalid token\n- 404 Notification not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Another user cannot mark a notification read\", function () {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json().message).to.eql(\"Notification not found\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark as read",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications/{{buyer_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{buyer_notification_id}}",
+                "read"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/notifications/{{buyer_notification_id}}/read\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 with is_read true.\nExpected errors:\n- 401 Missing or invalid token\n- 403 Account is disabled\n- 404 Notification not found"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Owner can mark a notification as read\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.message).to.eql(\"Notification marked as read\");",
+                  "  pm.expect(json.notification.is_read).to.eql(true);",
+                  "  pm.expect(String(json.notification.id)).to.eql(pm.variables.get(\"buyer_notification_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mark already-read notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications/{{buyer_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "{{buyer_notification_id}}",
+                "read"
+              ]
+            },
+            "description": "Method: POST\nURL: {{base_url}}/api/notifications/{{buyer_notification_id}}/read\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 and the notification stays read.\nExpected errors:\n- 404 if the notification belongs to another user"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Marking an already-read notification succeeds\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().notification.is_read).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List after mark read",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{buyer_token}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{buyer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications"
+              ]
+            },
+            "description": "Method: GET\nURL: {{base_url}}/api/notifications\nHeaders: Authorization: Bearer {{buyer_token}}\nAuth: Bearer {{buyer_token}}\nExample body:\n(none)\n\nExpected success: 200 and the marked notification remains read.\nExpected errors:\n- 401 Missing or invalid token"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Marked notification stays read\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const json = pm.response.json();",
+                  "  const match = json.notifications.find((item) => String(item.id) === pm.variables.get(\"buyer_notification_id\"));",
+                  "  pm.expect(match).to.exist;",
+                  "  pm.expect(match.is_read).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

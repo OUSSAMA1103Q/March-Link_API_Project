@@ -12,7 +12,7 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Open-Meteo forecast for the visit date
 - Tunisian public holiday warning on admin scheduling, without blocking the assign
 - In-app notifications
-- Postman collection
+- Postman collection in `api-tests/`, with empty passwords
 - Browser frontend that calls the live API
 - SQLite local development with `db.create_all()` on startup
 - Initial Flask-Migrate revision for the current schema; local start can still use `create_all()`
@@ -27,11 +27,15 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 
 See `README.md` for commands.
 
+## GitHub
+
+The code is on GitHub at `OUSSAMA1103Q/March-Link_API_Project`, branch `feature/remaining-gaps`. `main` is unchanged. Nothing from this branch is merged.
+
 ## Not done
 
 - No Render deploy
 - No Neon or other hosted PostgreSQL
-- No GitHub upload or GitHub Pages publish
+- No GitHub Pages publish
 - Later Flask-Migrate revisions after the initial schema, if the hosted schema changes
 - Market rules, including habata, building numbers, and map positions, still need validation
 - Email, SMS, payments, and trading stay outside this MVP
