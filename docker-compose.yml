@@ -17,6 +17,9 @@ services:
     env_file:
       - path: ./backend/.env
         required: false
+    # backend/.env is passed at runtime by env_file, including GOOGLE_CLIENT_ID,
+    # GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI, and FRONTEND_URL when those are set.
+    # The image does not contain .env. Dockerfile copies application code only.
     environment:
       PORT: "5000"
     volumes:

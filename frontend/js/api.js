@@ -122,6 +122,13 @@
     health: () => request("/", { auth: false }),
     register: (payload) => request("/api/auth/register", { method: "POST", body: payload, auth: false }),
     login: (payload) => request("/api/auth/login", { method: "POST", body: payload, auth: false }),
+    googleStartUrl: () => apiBase() + "/api/auth/google/start",
+    googleSession: (ticket) =>
+      request("/api/auth/google/session", { method: "POST", body: { ticket }, auth: false }),
+    googleComplete: (payload) =>
+      request("/api/auth/google/complete", { method: "POST", body: payload, auth: false }),
+    googleLink: (payload) =>
+      request("/api/auth/google/link", { method: "POST", body: payload, auth: false }),
     me: () => request("/api/auth/me"),
     createRequest: (payload) => request("/api/requests", { method: "POST", body: payload }),
     listMyRequests: () => request("/api/requests"),

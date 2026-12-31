@@ -13,6 +13,8 @@ EXPECTED_TABLES = {
     "notifications",
     "buildings",
     "habata_teams",
+    "oauth_login_attempts",
+    "oauth_pending_logins",
     "alembic_version",
 }
 
@@ -60,6 +62,7 @@ def test_flask_db_upgrade_creates_current_schema_on_clean_sqlite(tmp_path):
         }
         assert "password_hash" in user_columns
         assert "is_active" in user_columns
+        assert "google_sub" in user_columns
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
         assert version and version[0]
     finally:
@@ -84,6 +87,8 @@ def test_clean_sqlite_start_still_uses_create_all(tmp_path):
                 "assert 'habata_teams' in tables\n"
                 "assert 'logistics_requests' in tables\n"
                 "assert 'notifications' in tables\n"
+                "assert 'oauth_login_attempts' in tables\n"
+                "assert 'oauth_pending_logins' in tables\n"
             ),
         ],
         cwd=BACKEND,

@@ -313,7 +313,10 @@
               <div class="actions">
                 <button class="btn" type="submit" id="login-submit">Log in</button>
               </div>
-            </form>`
+            </form>
+            <div class="oauth-split"><span>or</span></div>
+            <a class="btn secondary google-btn" id="google-signin" href="${escapeHtml(API.googleStartUrl())}">Sign in with Google</a>
+            <p class="muted">New Google accounts choose buyer or seller after Google returns. An existing email and password account is linked only after that password is entered.</p>`
           }
           <p class="muted">Admin accounts are created locally by market staff. Public registration cannot create an admin.</p>
         </section>
@@ -324,6 +327,10 @@
     document.getElementById("tab-register").onclick = () => go("/register");
 
     const alertBox = document.getElementById("auth-alert");
+    const oauthError = parseHash().query.get("oauth_error");
+    if (oauthError) {
+      alertBox.innerHTML = `<div class="alert error">${escapeHtml(oauthError)}</div>`;
+    }
     if (!isRegister) {
       document.getElementById("login-form").onsubmit = async (event) => {
         event.preventDefault();
@@ -1502,6 +1509,129 @@
     `;
   }
 
+  function oauthShell(title, body) {
+    header.hidden = true;
+    banner.hidden = true;
+    appMain.innerHTML = `
+      <div class="auth-brand">
+        <span class="brand-mark" aria-hidden="true">ML</span>
+        <div>
+          <strong>MarchéLink</strong>
+          <div class="muted">Bir El Kassaa wholesale market logistics</div>
+        </div>
+      </div>
+      <section class="auth-card oauth-card">
+        <h1>${escapeHtml(title)}</h1>
+        <div id="auth-alert"></div>
+        ${body}
+        <p class="muted"><a href="#/login">Back to log in</a></p>
+      </section>
+    `;
+  }
+
+  async function finishGoogleSession(data) {
+    API.saveSession(data.access_token, data.user);
+    state.user = data.user;
+    await refreshUnread();
+    go(homeFor(data.user));
+  }
+
+  async function renderGoogleComplete(query) {
+    const ticket = query.get("ticket") || "";
+    oauthShell("Finishing Google sign-in", `<p class="loading">Checking the Google sign-in…</p>`);
+    if (!ticket) {
+      document.getElementById("auth-alert").innerHTML =
+        `<div class="alert error">Google sign-in ticket is missing.</div>`;
+      return;
+    }
+    try {
+      const data = await API.googleSession(ticket);
+      await finishGoogleSession(data);
+    } catch (err) {
+      document.getElementById("auth-alert").innerHTML =
+        `<div class="alert error">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  function renderGoogleRole(query) {
+    const ticket = query.get("ticket") || "";
+    oauthShell(
+      "Choose your role",
+      `
+        <p>This Google account is new to MarchéLink. Choose buyer or seller. Google sign-in cannot create an admin.</p>
+        <form id="google-role-form" novalidate>
+          <label for="google_role">I am a</label>
+          <select id="google_role" name="role">
+            <option value="buyer">Buyer</option>
+            <option value="seller">Seller</option>
+          </select>
+          <div class="actions">
+            <button class="btn" type="submit" id="google-role-submit">Continue</button>
+          </div>
+        </form>
+      `
+    );
+    document.getElementById("google-role-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const btn = document.getElementById("google-role-submit");
+      btn.disabled = true;
+      try {
+        const data = await API.googleComplete({
+          ticket,
+          role: document.getElementById("google_role").value,
+        });
+        await finishGoogleSession(data);
+      } catch (err) {
+        document.getElementById("auth-alert").innerHTML =
+          `<div class="alert error">${escapeHtml(err.message)}</div>`;
+        btn.disabled = false;
+      }
+    };
+  }
+
+  function renderGoogleLink(query) {
+    const ticket = query.get("ticket") || "";
+    oauthShell(
+      "Confirm your existing account",
+      `
+        <p>Google returned an email that already belongs to a MarchéLink account. Enter that account's email and password to link Google. Matching email alone does not sign you in.</p>
+        <form id="google-link-form" novalidate>
+          <div class="form-grid">
+            <div class="full">
+              <label for="link_email">Email</label>
+              <input id="link_email" name="email" type="email" autocomplete="username" />
+              <div class="field-error" data-error-for="link_email"></div>
+            </div>
+            <div class="full">
+              <label for="link_password">Password</label>
+              <input id="link_password" name="password" type="password" autocomplete="current-password" />
+              <div class="field-error" data-error-for="link_password"></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" type="submit" id="google-link-submit">Link Google and log in</button>
+          </div>
+        </form>
+      `
+    );
+    document.getElementById("google-link-form").onsubmit = async (event) => {
+      event.preventDefault();
+      const email = requireValue("link_email", "Email");
+      const password = requireValue("link_password", "Password");
+      if (!email || !password) return;
+      const btn = document.getElementById("google-link-submit");
+      btn.disabled = true;
+      try {
+        const data = await API.googleLink({ ticket, email, password });
+        await finishGoogleSession(data);
+      } catch (err) {
+        document.getElementById("auth-alert").innerHTML =
+          `<div class="alert error">${escapeHtml(err.message)}</div>`;
+        btn.disabled = false;
+      }
+    };
+  }
+
   async function ensureSession() {
     if (!API.getToken()) {
       state.user = null;
@@ -1526,6 +1656,14 @@
     navToggle.setAttribute("aria-expanded", "false");
     const { path, query } = parseHash();
     const publicRoutes = path === "/" || path === "/login" || path === "/register";
+    const oauthRoutes =
+      path === "/oauth/complete" || path === "/oauth/role" || path === "/oauth/link";
+
+    if (oauthRoutes) {
+      if (path === "/oauth/complete") return renderGoogleComplete(query);
+      if (path === "/oauth/role") return renderGoogleRole(query);
+      return renderGoogleLink(query);
+    }
 
     if (publicRoutes) {
       if (API.getToken()) {

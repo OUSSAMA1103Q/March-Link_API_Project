@@ -182,6 +182,22 @@ img { max-width: 100%; }
 .auth-hero p { line-height: 1.55; max-width: 42ch; }
 .auth-hero ul { padding-left: 18px; line-height: 1.7; }
 .auth-card { padding: 28px; }
+.oauth-card { max-width: 520px; margin: 24px auto 0; }
+.oauth-card h1 { font-family: Georgia, "Times New Roman", serif; font-size: 28px; margin-top: 0; }
+.oauth-split {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.oauth-split::before, .oauth-split::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+.google-btn { display: inline-block; text-decoration: none; text-align: center; width: 100%; }
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;

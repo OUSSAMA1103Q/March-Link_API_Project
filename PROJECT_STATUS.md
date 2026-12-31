@@ -5,6 +5,7 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 ## Done
 
 - Flask API with JWT, Swagger, buyer/seller/admin roles
+- Google sign-in with authorization code, PKCE, and ID-token verification
 - Logistics requests, admin review, schedule assignment, start, complete, cancel
 - Schedule conflict check for date, time slot, and location
 - Admin building and habata catalog, with placeholder buildings and fake habata data

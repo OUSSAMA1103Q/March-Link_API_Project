@@ -20,6 +20,10 @@ Set values on the host or in a private `backend/.env`. Do not commit secret valu
 | `SECRET_KEY` | Flask secret |
 | `JWT_SECRET_KEY` | JWT signing secret |
 | `CORS_ORIGINS` | Optional extra browser origins for a later frontend host |
+| `GOOGLE_CLIENT_ID` | Google OAuth web client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth web client secret |
+| `GOOGLE_REDIRECT_URI` | Must match the Google client. Local and Docker: `http://127.0.0.1:5000/api/auth/google/callback` |
+| `FRONTEND_URL` | Browser origin that receives the Google callback redirect. Local and Docker: `http://127.0.0.1:8080` |
 | `DATABASE_URL` | SQLite locally, PostgreSQL or Neon later |
 | `ADMIN_EMAIL` | Optional admin bootstrap email |
 | `ADMIN_PASSWORD` | Optional admin bootstrap password |

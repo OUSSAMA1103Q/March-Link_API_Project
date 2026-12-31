@@ -10,6 +10,7 @@ classDiagram
     +String email
     +String phone
     +String password_hash
+    +String google_sub
     +String role
     +Boolean is_active
     +DateTime created_at

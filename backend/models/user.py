@@ -11,6 +11,8 @@ class User(db.Model):
     email = db.Column(db.String(120), unique=True, nullable=False, index=True)
     phone = db.Column(db.String(30))
     password_hash = db.Column(db.String(256), nullable=False)
+    # Google subject from a verified ID token. Null until Google is linked.
+    google_sub = db.Column(db.String(255), unique=True, nullable=True, index=True)
     role = db.Column(db.String(20), nullable=False, default="buyer")  # buyer, seller, admin
     is_active = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)

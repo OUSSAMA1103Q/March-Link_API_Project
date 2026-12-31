@@ -19,6 +19,9 @@ flowchart LR
   API -->|"SQLAlchemy"| DB
   API -->|"HTTPS forecast\nno API key"| Weather
   API -->|"HTTPS holiday list\nno API key"| Holidays
+  Google["Google OAuth 2.0\nOpenID Connect"]
+  Browser -->|"authorization redirect"| Google
+  API -->|"code exchange and ID token check"| Google
 ```
 
 ## Local processes
@@ -38,6 +41,7 @@ Docker Compose can start the API and frontend together. PostgreSQL is an optiona
 flowchart TB
   App["app.py\ncreate_app"]
   Auth["resources/auth.py"]
+  OAuth["resources/oauth.py"]
   Requests["resources/requests.py"]
   Admin["resources/admin.py"]
   Notes["resources/notifications.py"]
@@ -46,6 +50,7 @@ flowchart TB
   HolidayApi["resources/holidays.py"]
   Models["models/\nUser, LogisticsRequest, Notification, Building, Habata"]
   App --> Auth
+  App --> OAuth
   App --> Requests
   App --> Admin
   App --> Notes
@@ -53,6 +58,7 @@ flowchart TB
   App --> WeatherApi
   App --> HolidayApi
   Auth --> Models
+  OAuth --> Models
   Requests --> Models
   Admin --> Models
   Notes --> Models
@@ -63,7 +69,7 @@ flowchart TB
 
 ## Request flow
 
-1. A buyer or seller registers or logs in and receives a JWT.
+1. A buyer or seller registers or logs in with email and password, or with Google, and receives a JWT. Google sign-in is documented in `docs/oauth.md`.
 2. The user creates a logistics request. Status starts as `submitted`.
 3. An admin approves or rejects, then assigns date, time slot, a placeholder building, and a fake habata team. Older clients may still send location and habata as free text.
 4. The owner can cancel only while the request is still `submitted`.

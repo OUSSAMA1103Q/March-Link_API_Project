@@ -11,6 +11,8 @@ source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
 # Fill SECRET_KEY and JWT_SECRET_KEY with your own local values.
+# For Google sign-in, also set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.
+# Leave those values out of git. See docs/oauth.md.
 # The API needs its own local secrets. It will not start if either value is missing or blank.
 # SQLite is the default local database. Edit DATABASE_URL only if you use PostgreSQL.
 ```
@@ -57,7 +59,7 @@ pip install pytest
 pytest tests
 ```
 
-These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message and `flask db upgrade` on a clean SQLite database. They do not replace the Postman collection in `api-tests/`. That collection expects `Unable to complete registration` for a duplicate register. Passwords in the committed environment are empty. `postman/` stays gitignored for extra local copies.
+These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message, `flask db upgrade` on a clean SQLite database, and the Google OAuth checks for state, PKCE, ID tokens, admin refusal, and account linking. They do not replace the Postman collection in `api-tests/`. That collection expects `Unable to complete registration` for a duplicate register. Passwords in the committed environment are empty. `postman/` stays gitignored for extra local copies.
 
 ## Local admin account
 
@@ -79,6 +81,7 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 ## Current Status
 
 - User registration, login, and `/me` endpoint
+- Sign in with Google using the authorization-code flow, PKCE, and ID-token checks. See `docs/oauth.md`
 - Public registration accepts only `buyer` or `seller`; `admin` is rejected
 - Create, list, and get logistics requests (authenticated; admins can read any request)
 - JWT authentication with an 8-hour access-token expiry
@@ -218,6 +221,8 @@ cp backend/.env.example backend/.env
 # Fill SECRET_KEY and JWT_SECRET_KEY. The default SQLite URL can stay
 # DATABASE_URL=sqlite:///marchelink.db
 # Inside the container that file is stored at /app/instance/marchelink.db.
+# For Google sign-in, set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in backend/.env.
+# Compose passes that file into the API container at runtime. The image does not contain it.
 
 docker compose up --build
 ```
@@ -258,6 +263,7 @@ Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-l
 - Architecture: `docs/architecture.md`
 - Class diagram: `docs/class-diagram.md`
 - Later deploy names: `docs/deployment.md`
+- Google sign-in: `docs/oauth.md`
 
 ## Deployment preparation
 
@@ -267,6 +273,10 @@ Environment variable names for a later API host:
 
 - `SECRET_KEY`
 - `JWT_SECRET_KEY`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_REDIRECT_URI`
+- `FRONTEND_URL`
 - `CORS_ORIGINS`
 - `DATABASE_URL`
 - `ADMIN_EMAIL`
@@ -302,9 +312,11 @@ backend/
 │   ├── logistics_request.py
 │   ├── notification.py
 │   ├── building.py
-│   └── habata.py
+│   ├── habata.py
+│   └── oauth_login.py
 ├── resources/
 │   ├── auth.py
+│   ├── oauth.py
 │   ├── requests.py
 │   ├── admin.py
 │   ├── notifications.py
@@ -333,7 +345,8 @@ docs/
 ├── architecture.md
 ├── class-diagram.md
 ├── database.md
-└── deployment.md
+├── deployment.md
+└── oauth.md
 docker-compose.yml
 docker-compose.postgres.yml
 Procfile

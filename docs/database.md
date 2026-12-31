@@ -47,6 +47,7 @@ If tables already exist from `create_all()`, do not run the initial revision aga
 | `email` | Unique, indexed |
 | `phone` | Optional |
 | `password_hash` | Hash only; raw passwords are not stored |
+| `google_sub` | Google subject from a verified ID token. Unique when set. Null until Google is linked |
 | `role` | `buyer`, `seller`, or `admin` |
 | `is_active` | Login refused when false |
 | `created_at` | UTC timestamp |
@@ -98,6 +99,14 @@ Fake handling-team catalog. Names and phones are not real contacts.
 | `building_id` | Optional foreign key to `buildings.id` |
 | `available` | False while a scheduled or in-progress request holds the team |
 | `is_fake` | True for seeded rows |
+
+### `oauth_login_attempts`
+
+Short-lived Google authorization requests. Stores `state`, `nonce`, and the PKCE `code_verifier`.
+
+### `oauth_pending_logins`
+
+One-time tickets after a verified Google ID token. Used when the person must choose a role, prove an existing password, or finish a linked sign-in.
 
 ### `notifications`
 
