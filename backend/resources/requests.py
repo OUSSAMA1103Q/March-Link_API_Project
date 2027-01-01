@@ -5,8 +5,11 @@ import uuid
 
 from auth_utils import require_active_user
 from db import db
+from assignment import parse_optional_id
 from models.logistics_request import LogisticsRequest
+from models.product import Product
 from notify_utils import notify_request_owner
+from stock_service import StockError, apply_close_stock
 from validation import (
     PRODUCT_NAME_MAX,
     TIME_SLOT_MAX,
@@ -60,6 +63,9 @@ def create_request():
             operation_type:
               type: string
               enum: [bring, collect]
+            product_id:
+              type: integer
+              description: Optional catalogue product. Stock is tracked only when this is set.
             product_name:
               type: string
               maxLength: 120
@@ -102,18 +108,35 @@ def create_request():
     if body_error:
         return body_error
 
-    required = ["operation_type", "product_name", "quantity", "expected_date"]
+    required = ["operation_type", "quantity", "expected_date"]
     if not all(k in data for k in required):
         return jsonify({"message": "Missing required fields"}), 400
+    if "product_name" not in data and "product_id" not in data:
+        return jsonify({"message": "Missing required fields"}), 400
 
+    catalogue_product = None
     try:
         operation_type = require_string(data.get("operation_type"), "operation_type", 20)
-        product_name = require_string(data.get("product_name"), "product_name", PRODUCT_NAME_MAX)
+        product_id = parse_optional_id(data.get("product_id")) if "product_id" in data else None
+        if product_id:
+            catalogue_product = Product.query.get(product_id)
+            if not catalogue_product or not catalogue_product.is_active:
+                return jsonify({"message": "Catalogue product not found"}), 404
+        if catalogue_product and "product_name" not in data:
+            product_name = catalogue_product.name
+        else:
+            product_name = require_string(data.get("product_name"), "product_name", PRODUCT_NAME_MAX)
         quantity = require_quantity(data.get("quantity"))
         expected_date_raw = require_iso_date(data.get("expected_date"), "expected_date")
-        unit = optional_string(data.get("unit"), "unit", UNIT_MAX) if "unit" in data else "kg"
+        unit = optional_string(data.get("unit"), "unit", UNIT_MAX) if "unit" in data else None
         if unit is None:
-            unit = "kg"
+            unit = catalogue_product.unit if catalogue_product else "kg"
+    except ValueError:
+        return jsonify({"message": "product_id must be an integer"}), 400
+    except ValidationError as extra_exc:
+        return jsonify({"message": extra_exc.message}), 400
+
+    try:
         preferred_time_slot = optional_string(
             data.get("preferred_time_slot"), "preferred_time_slot", TIME_SLOT_MAX
         )
@@ -141,6 +164,8 @@ def create_request():
         preferred_time_slot=preferred_time_slot,
         vehicle_plate=vehicle_plate,
         vehicle_type=vehicle_type,
+        product_id=catalogue_product.id if catalogue_product else None,
+        section_id=catalogue_product.section_id if catalogue_product else None,
         status="submitted",
     )
 
@@ -263,6 +288,18 @@ def cancel_request(request_id):
             "message": "Only submitted requests can be cancelled",
             "status": logistics_request.status,
         }), 400
+
+    try:
+        apply_close_stock(
+            logistics_request,
+            user.id,
+            "Collect cancel released reserved stock",
+        )
+    except StockError as exc:
+        db.session.rollback()
+        payload = {"message": exc.message}
+        payload.update(exc.payload)
+        return jsonify(payload), exc.status
 
     logistics_request.status = "cancelled"
     notify_request_owner(

@@ -57,3 +57,30 @@ def ensure_google_oauth_columns():
                 "ON users (google_sub)"
             )
         )
+
+
+def _add_column_if_missing(table, column, ddl):
+    inspector = inspect(db.engine)
+    tables = set(inspector.get_table_names())
+    if table not in tables:
+        return
+    columns = {item["name"] for item in inspector.get_columns(table)}
+    if column in columns:
+        return
+    with db.engine.begin() as connection:
+        connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {ddl}"))
+
+
+def ensure_stock_columns():
+    """Add stock foreign keys when a local SQLite file predates this extension.
+
+    create_all() creates the new catalogue and stock tables. It does not add
+    columns to buildings, habata_teams, or logistics_requests that already exist.
+    """
+    _add_column_if_missing("buildings", "section_id", "section_id INTEGER")
+    _add_column_if_missing(
+        "habata_teams", "max_concurrent_jobs", "max_concurrent_jobs INTEGER"
+    )
+    _add_column_if_missing("logistics_requests", "product_id", "product_id INTEGER")
+    _add_column_if_missing("logistics_requests", "section_id", "section_id INTEGER")
+    _add_column_if_missing("logistics_requests", "stock_state", "stock_state VARCHAR(20)")

@@ -14,9 +14,11 @@ from assignment import (
     resolve_building,
     resolve_habata,
 )
-from auth_utils import admin_required
+from auth_utils import admin_required, get_current_user
 from db import db
 from models.logistics_request import LogisticsRequest
+from models.product import Product
+from stock_service import StockError, apply_approve_stock, apply_close_stock, apply_complete_stock, lock_request
 from holidays import check_tunisia_holiday
 from notify_utils import notify_request_owner
 from validation import (
@@ -45,11 +47,44 @@ COMPLETABLE_STATUSES = {"in_progress"}
 BLOCKED_PROGRESS_STATUSES = {"rejected", "cancelled"}
 
 
-def _get_request_or_404(request_id):
-    logistics_request = LogisticsRequest.query.get(request_id)
+def _get_request_or_404(request_id, for_update=False):
+    logistics_request = lock_request(request_id) if for_update else LogisticsRequest.query.get(request_id)
     if not logistics_request:
         return None, (jsonify({"message": "Request not found"}), 404)
     return logistics_request, None
+
+
+def _stock_error_response(exc):
+    db.session.rollback()
+    payload = {"message": exc.message}
+    payload.update(exc.payload)
+    return jsonify(payload), exc.status
+
+
+def _actor_id():
+    user = get_current_user()
+    return user.id if user else None
+
+
+def _link_catalogue_product(logistics_request, data):
+    if "product_id" not in data:
+        return None
+    try:
+        product_id = parse_optional_id(data.get("product_id"))
+    except ValueError:
+        return jsonify({"message": "product_id must be an integer"}), 400
+    if not product_id:
+        logistics_request.product_id = None
+        logistics_request.section_id = None
+        return None
+    product = Product.query.get(product_id)
+    if not product or not product.is_active:
+        return jsonify({"message": "Catalogue product not found"}), 404
+    logistics_request.product_id = product.id
+    logistics_request.section_id = product.section_id
+    if not logistics_request.unit:
+        logistics_request.unit = product.unit
+    return None
 
 
 def _normalized_text(value):
@@ -202,11 +237,16 @@ def approve_request(request_id):
           properties:
             admin_notes:
               type: string
+            product_id:
+              type: integer
+              description: Optional catalogue product to track stock for this request
     responses:
       200:
         description: Request approved
       400:
         description: Request cannot be approved from its current status
+      409:
+        description: Collect approval blocked because available stock is insufficient
       401:
         description: Missing or invalid token
       403:
@@ -214,7 +254,7 @@ def approve_request(request_id):
       404:
         description: Not found
     """
-    logistics_request, error = _get_request_or_404(request_id)
+    logistics_request, error = _get_request_or_404(request_id, for_update=True)
     if error:
         return error
 
@@ -234,6 +274,14 @@ def approve_request(request_id):
             )
         except ValidationError as exc:
             return jsonify({"message": exc.message}), 400
+    link_error = _link_catalogue_product(logistics_request, data)
+    if link_error:
+        return link_error
+
+    try:
+        apply_approve_stock(logistics_request, _actor_id())
+    except StockError as exc:
+        return _stock_error_response(exc)
 
     logistics_request.status = "approved"
     logistics_request.rejection_reason = None
@@ -290,7 +338,7 @@ def reject_request(request_id):
       404:
         description: Not found
     """
-    logistics_request, error = _get_request_or_404(request_id)
+    logistics_request, error = _get_request_or_404(request_id, for_update=True)
     if error:
         return error
 
@@ -322,6 +370,14 @@ def reject_request(request_id):
     logistics_request.rejection_reason = reason
     if "admin_notes" in data:
         logistics_request.admin_notes = admin_notes
+    try:
+        apply_close_stock(
+            logistics_request,
+            _actor_id(),
+            "Collect reject released reserved stock",
+        )
+    except StockError as exc:
+        return _stock_error_response(exc)
     logistics_request.status = "rejected"
     notify_request_owner(
         logistics_request,
@@ -646,8 +702,11 @@ def complete_request(request_id):
       completed, and only after it was scheduled and started. A buyer or
       seller cannot. A rejected or cancelled request cannot enter
       completed. On success, an unread notification is created for the
-      request owner. If this request held a catalog building or habata
-      team, those rows become available again.
+      request owner. If this request held a catalog building, that
+      building becomes available again. Habata workload falls because the
+      request is no longer scheduled or in progress. Catalogue-linked
+      bring requests increase stock. Catalogue-linked collect requests
+      consume the reservation made at approval.
     security:
       - Bearer: []
     parameters:
@@ -667,7 +726,7 @@ def complete_request(request_id):
       404:
         description: Not found
     """
-    logistics_request, error = _get_request_or_404(request_id)
+    logistics_request, error = _get_request_or_404(request_id, for_update=True)
     if error:
         return error
 
@@ -676,6 +735,11 @@ def complete_request(request_id):
             logistics_request,
             "Only in_progress requests can be moved to completed",
         )
+
+    try:
+        apply_complete_stock(logistics_request, _actor_id())
+    except StockError as exc:
+        return _stock_error_response(exc)
 
     logistics_request.status = "completed"
     release_request_resources(logistics_request)

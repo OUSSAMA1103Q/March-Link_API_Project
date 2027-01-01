@@ -15,6 +15,8 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - In-app notifications
 - Postman collection in `api-tests/`, with empty passwords
 - Browser frontend that calls the live API
+- Configurable sections, product catalogue, admin stock, movement history, and shortage intelligence
+- Habata workload without a hardcoded one-job cap
 - SQLite local development with `db.create_all()` on startup
 - Initial Flask-Migrate revision for the current schema; local start can still use `create_all()`
 - Docker files for a local API container

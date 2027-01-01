@@ -12,7 +12,14 @@ from models.notification import Notification
 from models.building import Building
 from models.habata import Habata
 from models.oauth_login import OAuthLoginAttempt, OAuthPendingLogin
-from schema_utils import ensure_assignment_columns, ensure_google_oauth_columns
+from models.market_section import MarketSection
+from models.product import CatalogUnit, Product
+from models.stock import StockBalance, StockMovement, StockReservation, StockReservationLine
+from schema_utils import (
+    ensure_assignment_columns,
+    ensure_google_oauth_columns,
+    ensure_stock_columns,
+)
 from seed_admin import seed_admin_from_env
 from seed_resources import seed_placeholder_resources
 from security_config import (
@@ -151,6 +158,7 @@ def create_app():
     from resources.catalog import catalog_bp
     from resources.weather import weather_bp
     from resources.holidays import holidays_bp
+    from resources.inventory import inventory_bp
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(oauth_bp, url_prefix="/api/auth")
@@ -160,6 +168,7 @@ def create_app():
     app.register_blueprint(catalog_bp, url_prefix="/api")
     app.register_blueprint(weather_bp, url_prefix="/api")
     app.register_blueprint(holidays_bp, url_prefix="/api/admin")
+    app.register_blueprint(inventory_bp, url_prefix="/api")
 
     @app.cli.command("seed-admin")
     def seed_admin_command():
@@ -177,6 +186,7 @@ def create_app():
             db.create_all()
             ensure_assignment_columns()
             ensure_google_oauth_columns()
+            ensure_stock_columns()
             seed_placeholder_resources()
             if os.getenv("ADMIN_EMAIL") and os.getenv("ADMIN_PASSWORD"):
                 try:

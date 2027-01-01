@@ -240,6 +240,15 @@ img { max-width: 100%; }
 
 .panel { padding: 20px; margin-bottom: 16px; }
 .panel h2 { margin-top: 0; font-size: 20px; }
+.chart-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.chart-card { min-height: 260px; }
+.chart-card canvas { width: 100% !important; max-height: 240px; }
+.pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 
 .form-grid {
   display: grid;
@@ -435,7 +444,7 @@ tr.clickable:hover { background: #faf6ee; }
 }
 
 @media (max-width: 960px) {
-  .stats, .filters, .board, .auth-shell, .form-grid, .detail-grid {
+  .stats, .filters, .board, .auth-shell, .form-grid, .detail-grid, .chart-grid {
     grid-template-columns: 1fr 1fr;
   }
   .auth-shell, .board { grid-template-columns: 1fr; }
@@ -451,7 +460,7 @@ tr.clickable:hover { background: #faf6ee; }
     grid-column: 1 / -1;
   }
   .site-header.nav-open .site-nav { flex-direction: column; align-items: stretch; }
-  .stats, .filters, .form-grid, .detail-grid { grid-template-columns: 1fr; }
+  .stats, .filters, .form-grid, .detail-grid, .chart-grid { grid-template-columns: 1fr; }
   .page-title h1 { font-size: 26px; }
   .auth-hero, .auth-card { padding: 22px; }
   table, thead, tbody, th, td, tr { display: block; }

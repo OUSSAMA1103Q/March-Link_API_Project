@@ -4,6 +4,11 @@ Existing Postman clients still send assigned_location and assigned_habata_team
 as free text. Catalog ids are optional. When an id is sent, the matching
 catalog row must be available, and the row is held until the request is
 completed or reassigned.
+
+Habata occupancy is workload-based. A team is not limited to one job unless
+an admin sets max_concurrent_jobs. A null cap is intentional: market capacity
+is not confirmed, so this code does not invent one. The boolean `available`
+flag is an admin on-duty switch, not a one-job lock.
 """
 
 from models.building import Building
@@ -35,6 +40,24 @@ def _held_by_other(model_field, resource_id, request_id):
         LogisticsRequest.status.in_(HOLDING_STATUSES),
         model_field == resource_id,
     ).first()
+
+
+def habata_workload(habata_id, exclude_request_id=None):
+    from models.logistics_request import LogisticsRequest
+
+    if not habata_id:
+        return 0
+    query = LogisticsRequest.query.filter(
+        LogisticsRequest.assigned_habata_id == habata_id,
+        LogisticsRequest.status.in_(HOLDING_STATUSES),
+    )
+    if exclude_request_id:
+        query = query.filter(LogisticsRequest.id != exclude_request_id)
+    return query.count()
+
+
+def habata_catalog_dict(habata):
+    return habata.to_dict(workload=habata_workload(habata.id))
 
 
 def resolve_building(building_id):
@@ -80,22 +103,23 @@ def building_unavailable_error(building, logistics_request):
 def habata_unavailable_error(habata, logistics_request):
     if logistics_request.assigned_habata_id == habata.id:
         return None
-    from models.logistics_request import LogisticsRequest
-
-    holder = _held_by_other(
-        LogisticsRequest.assigned_habata_id,
-        habata.id,
-        logistics_request.id,
-    )
-    if not habata.available or holder:
-        payload = {
+    if not habata.available:
+        return {
             "message": "This habata team is unavailable",
             "habata_id": habata.id,
             "habata": habata.name,
-        }
-        if holder:
-            payload["held_by_request_id"] = holder.id
-        return payload, 409
+            "available": False,
+        }, 409
+
+    workload = habata_workload(habata.id, exclude_request_id=logistics_request.id)
+    if habata.max_concurrent_jobs is not None and workload >= int(habata.max_concurrent_jobs):
+        return {
+            "message": "This habata team is unavailable",
+            "habata_id": habata.id,
+            "habata": habata.name,
+            "workload": workload,
+            "max_concurrent_jobs": habata.max_concurrent_jobs,
+        }, 409
     return None
 
 
@@ -108,11 +132,8 @@ def release_building(building_id):
 
 
 def release_habata(habata_id):
-    if not habata_id:
-        return
-    habata = Habata.query.get(habata_id)
-    if habata:
-        habata.available = True
+    """Habata on-duty flag is admin-controlled. Completing a job does not toggle it."""
+    return
 
 
 def occupy_building(building):
@@ -121,8 +142,8 @@ def occupy_building(building):
 
 
 def occupy_habata(habata):
-    if habata:
-        habata.available = False
+    """Workload is counted from holding requests. Do not flip the on-duty flag."""
+    return
 
 
 def release_request_resources(logistics_request):

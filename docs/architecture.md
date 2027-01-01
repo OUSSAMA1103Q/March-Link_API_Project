@@ -48,7 +48,8 @@ flowchart TB
   Catalog["resources/catalog.py"]
   WeatherApi["resources/weather.py"]
   HolidayApi["resources/holidays.py"]
-  Models["models/\nUser, LogisticsRequest, Notification, Building, Habata"]
+  Inventory["resources/inventory.py"]
+  Models["models/\nUser, LogisticsRequest, Notification, Building, Habata,\nMarketSection, Product, Stock"]
   App --> Auth
   App --> OAuth
   App --> Requests
@@ -57,6 +58,7 @@ flowchart TB
   App --> Catalog
   App --> WeatherApi
   App --> HolidayApi
+  App --> Inventory
   Auth --> Models
   OAuth --> Models
   Requests --> Models
@@ -65,6 +67,8 @@ flowchart TB
   Catalog --> Models
   WeatherApi --> Models
   Admin --> HolidayApi
+  Inventory --> Models
+  Admin --> Inventory
 ```
 
 ## Request flow
@@ -76,6 +80,16 @@ flowchart TB
 5. After a successful approve, reject, assign, start, complete, or cancel, the API stores an in-app notification for the request owner.
 
 Workflow labels are student MVP assumptions. They are not confirmed Bir El Kassaa market rules.
+
+## Stock and sections
+
+Admins configure market sections, including fruit/vegetables and fish, and a product catalogue. Inventory, movements, and intelligence are admin-only. Buyers and sellers may list catalogue names and units so a request can carry `product_id`. They cannot read stock quantities.
+
+Mandataire is a wholesale-market actor who may stand between producers and buyers. This extension documents that actor and does not add a mandataire login role. Roles stay `buyer`, `seller`, and `admin`.
+
+Stock is not loaded from an external inventory API. Map, weather, and holiday integrations stay as they were.
+
+Section rules live in JSON on each section. This code does not invent Bir El Kassaa hours, fish-market hours, cold-storage rules, or habata capacity.
 
 ## Prepared hosting shape
 

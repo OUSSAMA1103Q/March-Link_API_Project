@@ -37,6 +37,9 @@ classDiagram
     +String assigned_habata_team
     +Integer assigned_building_id
     +Integer assigned_habata_id
+    +Integer product_id
+    +Integer section_id
+    +String stock_state
     +String status
     +Text admin_notes
     +Text rejection_reason
@@ -54,6 +57,7 @@ classDiagram
     +Float latitude
     +Float longitude
     +Boolean is_placeholder
+    +Integer section_id
     +to_dict()
   }
 
@@ -65,7 +69,31 @@ classDiagram
     +Integer building_id
     +Boolean available
     +Boolean is_fake
+    +Integer max_concurrent_jobs
     +to_dict()
+  }
+
+  class MarketSection {
+    +Integer id
+    +String code
+    +String name
+    +Text rules_json
+    +Boolean is_active
+  }
+
+  class Product {
+    +Integer id
+    +String code
+    +String name
+    +String unit
+    +Integer section_id
+  }
+
+  class StockBalance {
+    +Integer product_id
+    +Integer building_id
+    +Float physical_qty
+    +Float reserved_qty
   }
 
   class Notification {
@@ -84,6 +112,9 @@ classDiagram
   Building "1" --> "*" Habata : home
   LogisticsRequest --> Building : assigned placeholder
   LogisticsRequest --> Habata : assigned fake team
+  MarketSection "1" --> "*" Product : catalogue
+  Product "1" --> "*" StockBalance : stock
+  LogisticsRequest --> Product : optional catalogue link
 ```
 
 ## Roles
@@ -92,7 +123,7 @@ classDiagram
 | --- | --- |
 | `buyer` | Register, create and list own requests, cancel while `submitted`, read own notifications |
 | `seller` | Same request and notification actions as `buyer` |
-| `admin` | List every request, approve, reject, assign building and habata, start, complete |
+| `admin` | List every request, approve, reject, assign building and habata, start, complete, manage catalogue and stock |
 
 Public registration accepts only `buyer` or `seller`.
 

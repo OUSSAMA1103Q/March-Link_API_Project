@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required
 
 from auth_utils import admin_required, require_active_user
+from assignment import habata_catalog_dict
 from models.building import Building
 from models.habata import Habata
 from seed_resources import PLACEHOLDER_BUILDINGS
@@ -92,7 +93,7 @@ def list_habata():
         "fake_data_assumption": (
             "Habata names and phone numbers are fake placeholder data."
         ),
-        "habata": [item.to_dict() for item in items],
+        "habata": [habata_catalog_dict(item) for item in items],
     }), 200
 
 

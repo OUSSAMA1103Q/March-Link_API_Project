@@ -59,7 +59,9 @@ pip install pytest
 pytest tests
 ```
 
-These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message, `flask db upgrade` on a clean SQLite database, and the Google OAuth checks for state, PKCE, ID tokens, admin refusal, and account linking. They do not replace the Postman collection in `api-tests/`. That collection expects `Unable to complete registration` for a duplicate register. Passwords in the committed environment are empty. `postman/` stays gitignored for extra local copies.
+These tests cover placeholder building and fake habata assignment, map catalog fields, Open-Meteo weather handling, the security checks for secrets, token expiry, CORS, rate limits, disabled accounts, admin seed, and input validation, plus the generic register message, `flask db upgrade` on a clean SQLite database, populated migration checks, stock movements, and the Google OAuth checks for state, PKCE, ID tokens, admin refusal, and account linking.
+
+PostgreSQL concurrency tests need a local database. The default URL used by `tests/test_stock_concurrency.py` is `postgresql+psycopg2://marchelink:local-test-pass@127.0.0.1:5432/marchelink_test`. Override it with `POSTGRES_TEST_URL`. SQLite tests do not prove row locking. They do not replace the Postman collection in `api-tests/`. That collection expects `Unable to complete registration` for a duplicate register. Passwords in the committed environment are empty. `postman/` stays gitignored for extra local copies.
 
 ## Local admin account
 
@@ -98,7 +100,8 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - In-app notifications when a request is approved, rejected, scheduled, started, completed, or cancelled
 - Authenticated list of the current user's notifications, and mark one as read
 - Swagger documentation, including admin, cancel, notification, catalog, weather, and holiday endpoints
-- Automated feature tests under `tests/` for catalog assignment, map data, weather, holiday warnings, and security checks
+- Configurable market sections, a product catalogue, and admin-only stock, movements, and intelligence
+- Automated feature tests under `tests/` for catalog assignment, map data, weather, holiday warnings, security checks, stock movements, and PostgreSQL concurrency
 - Browser frontend in `frontend/`, served locally and calling this API
 - Local Docker files for the API and frontend
 - Deployment configuration prepared for a later host
@@ -120,6 +123,18 @@ All routes require a JWT with role `admin`.
 | POST | `/api/admin/requests/<id>/complete` | Move an `in_progress` request to `completed` and free any held catalog building and habata |
 | GET | `/api/admin/buildings` | List placeholder buildings, positions, and availability |
 | GET | `/api/admin/holidays?date=YYYY-MM-DD` | Warn when the date is a Tunisian public holiday. Does not block scheduling |
+| GET/POST | `/api/admin/sections` | List or create configurable market sections |
+| PATCH | `/api/admin/sections/<id>` | Update a section and its JSON rules |
+| GET/POST | `/api/admin/products` | List or create catalogue products |
+| GET/POST | `/api/admin/units` | List or add catalogue units |
+| GET | `/api/admin/stock` | Stock at product, building, section, or market level |
+| POST | `/api/admin/stock/adjust` | Admin physical-stock adjustment that cannot go negative |
+| GET | `/api/admin/stock/movements` | Movement history with filters and pagination |
+| GET | `/api/admin/intelligence` | Supply, demand, stock, expected supply, and shortage |
+| GET | `/api/admin/intelligence/alerts` | Shortage alerts |
+| GET | `/api/admin/overview` | Live overview figures for the admin dashboard |
+| GET | `/api/admin/board?date=YYYY-MM-DD` | Daily board figures, habata workload, and that day's movements |
+| GET | `/api/admin/habata` | Habata workload and optional concurrent-job cap |
 
 ## Building, habata, map, and weather endpoints
 
@@ -129,6 +144,8 @@ All routes require a JWT with role `admin`.
 | GET | `/api/habata` | Admin-only list of fake habata teams and availability |
 | GET | `/api/requests/<id>/weather` | Owner or admin forecast for the assigned date, or the expected date if none is assigned |
 | GET | `/api/weather?date=YYYY-MM-DD` | Authenticated forecast for one date |
+| GET | `/api/products` | Authenticated catalogue names and units, without stock quantities |
+| GET | `/api/sections` | Authenticated active section list, without stock quantities |
 
 Compatibility rule for existing clients: `POST /api/admin/requests/<id>/assign` still accepts `assigned_location` and `assigned_habata_team` as free text. Catalog occupancy applies only when `building_id` or `habata_id` is sent.
 
@@ -175,6 +192,10 @@ These rules are **assumptions** for the student MVP. They are not confirmed Bir 
 18. Weather comes from Open-Meteo for the scheduled date when one exists, otherwise the expected date. If Open-Meteo fails or the date is outside the forecast window, the API returns a clear unavailable message and the rest of the workflow continues.
 19. When an admin chooses a Tunisian public holiday, the API and admin form warn and name the holiday. Scheduling is still allowed. This warning does not claim that Bir El Kassaa is closed. That market rule is not confirmed.
 20. If the public holiday calendar cannot be loaded, the admin sees a clear message and scheduling still works.
+21. Stock moves only when a request has a catalogue `product_id`. Bring completion increases stock. Collect approval reserves stock. Collect completion decreases it. Insufficient stock blocks collect approval.
+22. Habata workload counts scheduled and in-progress jobs. A null `max_concurrent_jobs` does not invent a one-job limit. Buildings stay exclusive while held.
+23. Mandataire is documented as a market actor. It is not a login role.
+24. Section hours, fish-market hours, cold storage, and habata capacity are configurable. This extension does not invent those Bir El Kassaa rules.
 
 ## Notification assumptions (MVP)
 
@@ -264,6 +285,7 @@ Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-l
 - Class diagram: `docs/class-diagram.md`
 - Later deploy names: `docs/deployment.md`
 - Google sign-in: `docs/oauth.md`
+- Stock, catalogue, and intelligence: `docs/stock.md`
 
 ## Deployment preparation
 

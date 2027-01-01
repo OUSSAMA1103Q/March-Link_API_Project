@@ -199,6 +199,9 @@ def test_frontend_server_sets_security_headers():
         assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
         csp = headers["content-security-policy"]
         assert "https://unpkg.com" in csp
+        html = open(os.path.join(FRONTEND, "index.html"), encoding="utf-8").read()
+        assert "js/vendor/chart.umd.min.js" in html
+        assert os.path.exists(os.path.join(FRONTEND, "js", "vendor", "chart.umd.min.js"))
         assert "tiles.maps.eox.at" in csp
         assert "tile.openstreetmap.org" not in csp
         assert "http://127.0.0.1:*" in csp

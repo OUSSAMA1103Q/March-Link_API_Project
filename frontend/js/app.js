@@ -121,6 +121,32 @@
     return state.user && state.user.role === "admin";
   }
 
+  const chartRegistry = [];
+
+  function destroyCharts() {
+    while (chartRegistry.length) {
+      const chart = chartRegistry.pop();
+      try { chart.destroy(); } catch (_err) { /* already gone */ }
+    }
+  }
+
+  function renderChart(canvasId, config) {
+    if (!window.Chart) return;
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    chartRegistry.push(new window.Chart(canvas, config));
+  }
+
+  function queryFromForm(fields) {
+    const params = new URLSearchParams();
+    fields.forEach(([key, id]) => {
+      const el = document.getElementById(id);
+      if (el && el.value) params.set(key, el.value);
+    });
+    const text = params.toString();
+    return text ? "?" + text : "";
+  }
+
   function homeFor(user) {
     return user && user.role === "admin" ? "/admin" : "/dashboard";
   }
@@ -164,6 +190,9 @@
           ["/admin", "Overview"],
           ["/admin/requests", "All requests"],
           ["/admin/board", "Daily board"],
+          ["/admin/stock", "Stock"],
+          ["/admin/intelligence", "Intelligence"],
+          ["/admin/catalogue", "Catalogue"],
           ["/admin/resources", "Buildings"],
           ["/map", "Map"],
           ["/notifications", "Notifications"],
@@ -464,7 +493,15 @@
     );
   }
 
-  function renderNewRequest() {
+  async function renderNewRequest() {
+    loadingView("Loading the request form…");
+    let products = [];
+    try {
+      const data = await API.listProducts();
+      products = data.products || [];
+    } catch (err) {
+      if (handleAuthError(err)) return;
+    }
     appMain.innerHTML = `
       ${takeFlash()}
       <div class="page-title">
@@ -488,6 +525,13 @@
               <label for="expected_date">Preferred date</label>
               <input id="expected_date" type="date" />
               <div class="field-error" data-error-for="expected_date"></div>
+            </div>
+            <div>
+              <label for="product_id">Catalogue product <span class="hint">optional</span></label>
+              <select id="product_id">
+                <option value="">Free-text product</option>
+              </select>
+              <span class="hint">Stock is tracked only when a catalogue product is chosen. This list does not show quantities.</span>
             </div>
             <div>
               <label for="product_name">Product</label>
@@ -529,6 +573,21 @@
       </section>
     `;
     document.getElementById("expected_date").value = todayISO();
+    const productSelect = document.getElementById("product_id");
+    products.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = String(item.id);
+      option.textContent = item.name + " · " + item.unit + (item.section ? " · " + item.section.name : "");
+      option.dataset.name = item.name;
+      option.dataset.unit = item.unit;
+      productSelect.appendChild(option);
+    });
+    productSelect.onchange = () => {
+      const selected = productSelect.selectedOptions[0];
+      if (!selected || !selected.value) return;
+      document.getElementById("product_name").value = selected.dataset.name || "";
+      document.getElementById("unit").value = selected.dataset.unit || "kg";
+    };
     document.getElementById("preferred_time_slot").onchange = (event) => {
       document.getElementById("custom-slot-wrap").hidden = event.target.value !== "__custom";
     };
@@ -550,6 +609,9 @@
         product_name,
         quantity,
         unit: document.getElementById("unit").value.trim() || "kg",
+        product_id: document.getElementById("product_id").value
+          ? Number(document.getElementById("product_id").value)
+          : undefined,
         expected_date,
         preferred_time_slot: preferred || undefined,
         vehicle_plate: document.getElementById("vehicle_plate").value.trim() || undefined,
@@ -703,6 +765,8 @@
       blocks.push(`
         <section class="panel">
           <h2>Review</h2>
+          <label for="approve_product_id">Catalogue product id <span class="hint">optional, needed for stock tracking</span></label>
+          <input id="approve_product_id" type="number" min="1" value="${item.product_id || ""}" />
           <label for="approve_notes">Notes <span class="hint">optional</span></label>
           <textarea id="approve_notes"></textarea>
           <div class="actions">
@@ -775,8 +839,10 @@
       approveBtn.onclick = async () => {
         approveBtn.disabled = true;
         try {
+          const productField = document.getElementById("approve_product_id");
           await API.approveRequest(item.id, {
             admin_notes: document.getElementById("approve_notes").value.trim() || undefined,
+            product_id: productField && productField.value ? Number(productField.value) : undefined,
           });
           setFlash("success", "Request approved. You can now assign a schedule.");
           render();
@@ -1222,10 +1288,17 @@
 
   async function renderAdminDashboard() {
     loadingView("Loading admin overview…");
+    destroyCharts();
     try {
-      const data = await API.listAdminRequests();
-      const requests = data.requests || [];
-      const count = (status) => requests.filter((r) => r.status === status).length;
+      const [overview, requestData] = await Promise.all([
+        API.getAdminOverview(),
+        API.listAdminRequests(),
+      ]);
+      const requests = requestData.requests || [];
+      const counts = overview.request_counts || {};
+      const stock = overview.stock || {};
+      const alerts = overview.alerts || [];
+      const products = overview.products || [];
       const today = todayISO();
       const todayBoard = requests.filter(
         (r) => r.assigned_date === today && ["scheduled", "in_progress"].includes(r.status)
@@ -1235,16 +1308,45 @@
         <div class="page-title">
           <div>
             <h1>Admin overview</h1>
-            <p>Review new requests, reserve a time, then follow the day of work.</p>
+            <p>Live request, stock, and shortage figures from the API.</p>
           </div>
           <a class="btn" href="#/admin/board">Open daily board</a>
         </div>
         <div class="stats">
-          <div class="stat-card"><span>Waiting for review</span><strong>${count("submitted")}</strong></div>
-          <div class="stat-card"><span>Approved, not scheduled</span><strong>${count("approved")}</strong></div>
-          <div class="stat-card"><span>Scheduled</span><strong>${count("scheduled")}</strong></div>
-          <div class="stat-card"><span>In progress today</span><strong>${todayBoard.filter((r) => r.status === "in_progress").length}</strong></div>
+          <div class="stat-card"><span>Waiting for review</span><strong>${counts.submitted || 0}</strong></div>
+          <div class="stat-card"><span>Approved, not scheduled</span><strong>${counts.approved || 0}</strong></div>
+          <div class="stat-card"><span>Available stock</span><strong>${stock.available || 0}</strong></div>
+          <div class="stat-card"><span>Shortage alerts</span><strong>${stock.shortage_alert_count || 0}</strong></div>
         </div>
+        <div class="chart-grid">
+          <section class="panel chart-card">
+            <h2>Requests by status</h2>
+            <canvas id="overview-status-chart" aria-label="Requests by status"></canvas>
+          </section>
+          <section class="panel chart-card">
+            <h2>Stock and shortage</h2>
+            <canvas id="overview-stock-chart" aria-label="Stock and shortage"></canvas>
+          </section>
+        </div>
+        <section class="panel">
+          <h2>Shortage alerts</h2>
+          ${
+            alerts.length
+              ? `<div class="table-wrap"><table>
+                  <thead><tr><th>Product</th><th>Demand</th><th>Available</th><th>Expected supply</th><th>Shortage</th></tr></thead>
+                  <tbody>
+                    ${alerts.map((item) => `<tr>
+                      <td data-label="Product">${escapeHtml(item.product_name)}</td>
+                      <td data-label="Demand">${escapeHtml(item.demand)} ${escapeHtml(item.unit || "")}</td>
+                      <td data-label="Available">${escapeHtml(item.available)}</td>
+                      <td data-label="Expected supply">${escapeHtml(item.expected_supply)}</td>
+                      <td data-label="Shortage">${escapeHtml(item.shortage)}</td>
+                    </tr>`).join("")}
+                  </tbody>
+                </table></div>`
+              : `<p class="muted">No shortage alerts for catalogue products.</p>`
+          }
+        </section>
         <section class="panel">
           <h2>Needs attention</h2>
           ${
@@ -1278,6 +1380,35 @@
           }
         </section>
       `;
+      renderChart("overview-status-chart", {
+        type: "bar",
+        data: {
+          labels: ["Submitted", "Approved", "Scheduled", "In progress", "Completed"],
+          datasets: [{
+            label: "Requests",
+            data: [
+              counts.submitted || 0,
+              counts.approved || 0,
+              counts.scheduled || 0,
+              counts.in_progress || 0,
+              counts.completed || 0,
+            ],
+            backgroundColor: "#1f6b4a",
+          }],
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } },
+      });
+      renderChart("overview-stock-chart", {
+        type: "bar",
+        data: {
+          labels: products.slice(0, 8).map((item) => item.product_name),
+          datasets: [
+            { label: "Available", data: products.slice(0, 8).map((item) => item.available), backgroundColor: "#1f6b4a" },
+            { label: "Shortage", data: products.slice(0, 8).map((item) => item.shortage), backgroundColor: "#b5522a" },
+          ],
+        },
+        options: { responsive: true },
+      });
     } catch (err) {
       if (!handleAuthError(err)) errorView(err.message);
     }
@@ -1381,11 +1512,13 @@
 
   async function renderBoard(query) {
     loadingView("Loading daily board…");
+    destroyCharts();
     const dateValue = query.get("date") || todayISO();
     try {
-      const data = await API.listAdminRequests();
-      const all = data.requests || [];
-      const dayItems = all.filter((item) => item.assigned_date === dateValue);
+      const data = await API.getAdminBoard(dateValue);
+      const dayItems = data.requests || [];
+      const counts = data.counts || {};
+      const habata = data.habata || [];
       const columns = [
         ["scheduled", "Scheduled"],
         ["in_progress", "In progress"],
@@ -1432,6 +1565,20 @@
                 .join(" ")}</div>`
             : `<div class="alert info">Conflict rule used by the API: two scheduled requests cannot share the same date, time slot, and location when a location is set. This is an MVP assumption.</div>`
         }
+        <div class="stats">
+          <div class="stat-card"><span>Scheduled</span><strong>${counts.scheduled || 0}</strong></div>
+          <div class="stat-card"><span>In progress</span><strong>${counts.in_progress || 0}</strong></div>
+          <div class="stat-card"><span>Completed</span><strong>${counts.completed || 0}</strong></div>
+          <div class="stat-card"><span>Stock movements</span><strong>${data.movement_count || 0}</strong></div>
+        </div>
+        <section class="panel chart-card">
+          <h2>Habata workload</h2>
+          ${
+            habata.length
+              ? `<canvas id="board-habata-chart" aria-label="Habata workload"></canvas>`
+              : `<p class="muted">No habata teams are listed.</p>`
+          }
+        </section>
         <div class="board">
           ${columns
             .map(([status, label]) => {
@@ -1466,6 +1613,18 @@
         event.preventDefault();
         go("/admin/board?date=" + encodeURIComponent(document.getElementById("board_date").value));
       };
+      renderChart("board-habata-chart", {
+        type: "bar",
+        data: {
+          labels: habata.map((item) => item.name),
+          datasets: [{
+            label: "Current workload",
+            data: habata.map((item) => item.workload || 0),
+            backgroundColor: "#1f6b4a",
+          }],
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } },
+      });
       appMain.querySelectorAll("[data-start]").forEach((btn) => {
         btn.onclick = async () => {
           btn.disabled = true;
@@ -1651,6 +1810,366 @@
     }
   }
 
+  async function renderAdminStock(query) {
+    loadingView("Loading stock…");
+    const level = query.get("level") || "product";
+    const sectionId = query.get("section_id") || "";
+    const page = query.get("page") || "1";
+    try {
+      const params = new URLSearchParams({ level, page, per_page: "20" });
+      if (sectionId) params.set("section_id", sectionId);
+      const [stock, sections] = await Promise.all([
+        API.listStock("?" + params.toString()),
+        API.listAdminSections(),
+      ]);
+      const rows = stock.stock || [];
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Stock</h1>
+            <p>Physical, reserved, available, and expected incoming quantities. Admin only.</p>
+          </div>
+          <a class="btn secondary" href="#/admin/movements">Movement history</a>
+        </div>
+        <form class="filters panel" id="stock-filter">
+          <div>
+            <label for="stock_level">Level</label>
+            <select id="stock_level">
+              ${["product", "building", "section", "market"].map((item) => `<option value="${item}" ${level === item ? "selected" : ""}>${item}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label for="stock_section">Section</label>
+            <select id="stock_section">
+              <option value="">All sections</option>
+              ${(sections.sections || []).map((item) => `<option value="${item.id}" ${String(item.id) === sectionId ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="actions" style="align-items:end">
+            <button class="btn" type="submit">Apply filters</button>
+          </div>
+        </form>
+        <form class="panel" id="stock-adjust">
+          <h2>Adjust physical stock</h2>
+          <div class="form-grid">
+            <div>
+              <label for="adjust_product_id">Product id</label>
+              <input id="adjust_product_id" type="number" min="1" />
+            </div>
+            <div>
+              <label for="adjust_delta">Quantity change</label>
+              <input id="adjust_delta" type="number" step="0.01" />
+            </div>
+          </div>
+          <div class="actions"><button class="btn" type="submit">Save adjustment</button></div>
+        </form>
+        ${
+          rows.length
+            ? `<div class="table-wrap panel"><table>
+                <thead><tr><th>Item</th><th>Physical</th><th>Reserved</th><th>Available</th><th>Expected incoming</th></tr></thead>
+                <tbody>
+                  ${rows.map((row) => `<tr>
+                    <td data-label="Item">${escapeHtml(row.product_name || row.section_name || row.building || row.level || "Market")}</td>
+                    <td data-label="Physical">${escapeHtml(row.physical_qty)}</td>
+                    <td data-label="Reserved">${escapeHtml(row.reserved_qty)}</td>
+                    <td data-label="Available">${escapeHtml(row.available_qty)}</td>
+                    <td data-label="Expected incoming">${escapeHtml(row.expected_incoming == null ? "—" : row.expected_incoming)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table></div>
+              <div class="pager">
+                <span class="muted">Page ${stock.page} of ${stock.pages || 1} · ${stock.total} rows</span>
+              </div>`
+            : `<div class="empty-state"><p>No stock rows match these filters.</p></div>`
+        }
+      `;
+      document.getElementById("stock-filter").onsubmit = (event) => {
+        event.preventDefault();
+        go("/admin/stock" + queryFromForm([["level", "stock_level"], ["section_id", "stock_section"]]));
+      };
+      document.getElementById("stock-adjust").onsubmit = async (event) => {
+        event.preventDefault();
+        try {
+          await API.adjustStock({
+            product_id: Number(document.getElementById("adjust_product_id").value),
+            quantity_delta: Number(document.getElementById("adjust_delta").value),
+            notes: "Admin dashboard adjustment",
+          });
+          setFlash("success", "Stock adjusted.");
+          render();
+        } catch (err) {
+          if (handleAuthError(err)) return;
+          toast(err.message, "error");
+        }
+      };
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
+    }
+  }
+
+  async function renderAdminMovements(query) {
+    loadingView("Loading movement history…");
+    const page = query.get("page") || "1";
+    const movementType = query.get("movement_type") || "";
+    try {
+      const params = new URLSearchParams({ page, per_page: "20" });
+      if (movementType) params.set("movement_type", movementType);
+      if (query.get("product_id")) params.set("product_id", query.get("product_id"));
+      const data = await API.listMovements("?" + params.toString());
+      const rows = data.movements || [];
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Stock movements</h1>
+            <p>Auditable history with filters and pagination.</p>
+          </div>
+        </div>
+        <form class="filters panel" id="movement-filter">
+          <div>
+            <label for="movement_type">Type</label>
+            <select id="movement_type">
+              <option value="">All types</option>
+              ${["inbound", "reserve", "release", "outbound", "adjust"].map((item) => `<option value="${item}" ${movementType === item ? "selected" : ""}>${item}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label for="movement_product">Product id</label>
+            <input id="movement_product" value="${escapeHtml(query.get("product_id") || "")}" />
+          </div>
+          <div class="actions" style="align-items:end">
+            <button class="btn" type="submit">Apply filters</button>
+          </div>
+        </form>
+        ${
+          rows.length
+            ? `<div class="table-wrap panel"><table>
+                <thead><tr><th>When</th><th>Type</th><th>Product</th><th>Qty</th><th>Physical after</th><th>Reserved after</th></tr></thead>
+                <tbody>
+                  ${rows.map((row) => `<tr>
+                    <td data-label="When">${formatWhen(row.created_at)}</td>
+                    <td data-label="Type">${escapeHtml(row.movement_type)}</td>
+                    <td data-label="Product">${escapeHtml(row.product_name || row.product_id)}</td>
+                    <td data-label="Qty">${escapeHtml(row.quantity)}</td>
+                    <td data-label="Physical after">${escapeHtml(row.physical_after)}</td>
+                    <td data-label="Reserved after">${escapeHtml(row.reserved_after)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table></div>
+              <p class="muted">Page ${data.page} of ${data.pages || 1} · ${data.total} movements</p>`
+            : `<div class="empty-state"><p>No movements match these filters.</p></div>`
+        }
+      `;
+      document.getElementById("movement-filter").onsubmit = (event) => {
+        event.preventDefault();
+        go("/admin/movements" + queryFromForm([["movement_type", "movement_type"], ["product_id", "movement_product"]]));
+      };
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
+    }
+  }
+
+  async function renderAdminIntelligence(query) {
+    loadingView("Loading intelligence…");
+    destroyCharts();
+    try {
+      const params = new URLSearchParams();
+      if (query.get("section_id")) params.set("section_id", query.get("section_id"));
+      const suffix = params.toString() ? "?" + params.toString() : "";
+      const [intel, sections] = await Promise.all([
+        API.getIntelligence(suffix),
+        API.listAdminSections(),
+      ]);
+      const rows = intel.products || [];
+      const totals = intel.totals || {};
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Intelligence</h1>
+            <p>Supply, demand, stock, expected supply, and shortage. Planning view only.</p>
+          </div>
+        </div>
+        <form class="filters panel" id="intel-filter">
+          <div>
+            <label for="intel_section">Section</label>
+            <select id="intel_section">
+              <option value="">All sections</option>
+              ${(sections.sections || []).map((item) => `<option value="${item.id}" ${String(item.id) === (query.get("section_id") || "") ? "selected" : ""}>${escapeHtml(item.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="actions" style="align-items:end"><button class="btn" type="submit">Apply filters</button></div>
+        </form>
+        <div class="stats">
+          <div class="stat-card"><span>Demand</span><strong>${totals.demand || 0}</strong></div>
+          <div class="stat-card"><span>Available</span><strong>${totals.available || 0}</strong></div>
+          <div class="stat-card"><span>Expected supply</span><strong>${totals.expected_supply || 0}</strong></div>
+          <div class="stat-card"><span>Shortage</span><strong>${totals.shortage || 0}</strong></div>
+        </div>
+        <section class="panel chart-card">
+          <h2>Demand against available stock</h2>
+          ${rows.length ? `<canvas id="intel-chart" aria-label="Demand against available stock"></canvas>` : `<p class="muted">No catalogue products to chart.</p>`}
+        </section>
+        ${
+          rows.length
+            ? `<div class="table-wrap panel"><table>
+                <thead><tr><th>Product</th><th>Supply</th><th>Demand</th><th>In stock</th><th>Reserved</th><th>Available</th><th>Expected supply</th><th>Shortage</th></tr></thead>
+                <tbody>
+                  ${rows.map((row) => `<tr>
+                    <td data-label="Product">${escapeHtml(row.product_name)}</td>
+                    <td data-label="Supply">${escapeHtml(row.supply)}</td>
+                    <td data-label="Demand">${escapeHtml(row.demand)}</td>
+                    <td data-label="In stock">${escapeHtml(row.in_stock)}</td>
+                    <td data-label="Reserved">${escapeHtml(row.reserved)}</td>
+                    <td data-label="Available">${escapeHtml(row.available)}</td>
+                    <td data-label="Expected supply">${escapeHtml(row.expected_supply)}</td>
+                    <td data-label="Shortage">${escapeHtml(row.shortage)}</td>
+                  </tr>`).join("")}
+                </tbody>
+              </table></div>`
+            : `<div class="empty-state"><p>No intelligence rows yet. Add catalogue products first.</p></div>`
+        }
+      `;
+      document.getElementById("intel-filter").onsubmit = (event) => {
+        event.preventDefault();
+        go("/admin/intelligence" + queryFromForm([["section_id", "intel_section"]]));
+      };
+      renderChart("intel-chart", {
+        type: "bar",
+        data: {
+          labels: rows.map((item) => item.product_name),
+          datasets: [
+            { label: "Demand", data: rows.map((item) => item.demand), backgroundColor: "#b5522a" },
+            { label: "Available", data: rows.map((item) => item.available), backgroundColor: "#1f6b4a" },
+          ],
+        },
+        options: { responsive: true },
+      });
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
+    }
+  }
+
+  async function renderAdminCatalogue() {
+    loadingView("Loading catalogue…");
+    try {
+      const [sections, products, units, habata] = await Promise.all([
+        API.listAdminSections(),
+        API.listAdminProducts("?per_page=100"),
+        API.listAdminUnits(),
+        API.listAdminHabata(),
+      ]);
+      appMain.innerHTML = `
+        ${takeFlash()}
+        <div class="page-title">
+          <div>
+            <h1>Catalogue</h1>
+            <p>Sections, units, and products. Rules stay configurable and are not confirmed market hours.</p>
+          </div>
+        </div>
+        <section class="panel">
+          <h2>Add a section</h2>
+          <form id="section-form" class="form-grid">
+            <div><label for="section_code">Code</label><input id="section_code" /></div>
+            <div><label for="section_name">Name</label><input id="section_name" /></div>
+            <div class="full"><button class="btn" type="submit">Create section</button></div>
+          </form>
+          <div class="table-wrap" style="margin-top:12px"><table>
+            <thead><tr><th>Code</th><th>Name</th><th>Active</th></tr></thead>
+            <tbody>
+              ${(sections.sections || []).map((item) => `<tr>
+                <td data-label="Code">${escapeHtml(item.code)}</td>
+                <td data-label="Name">${escapeHtml(item.name)}</td>
+                <td data-label="Active">${item.is_active ? "Yes" : "No"}</td>
+              </tr>`).join("") || `<tr><td colspan="3">No sections yet.</td></tr>`}
+            </tbody>
+          </table></div>
+        </section>
+        <section class="panel">
+          <h2>Add a product</h2>
+          <form id="product-form" class="form-grid">
+            <div><label for="product_code">Code</label><input id="product_code" /></div>
+            <div><label for="catalogue_product_name">Name</label><input id="catalogue_product_name" /></div>
+            <div>
+              <label for="product_unit">Unit</label>
+              <select id="product_unit">${(units.units || []).map((item) => `<option value="${escapeHtml(item.code)}">${escapeHtml(item.label)}</option>`).join("")}</select>
+            </div>
+            <div>
+              <label for="product_section">Section</label>
+              <select id="product_section">${(sections.sections || []).map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}</select>
+            </div>
+            <div class="full"><button class="btn" type="submit">Create product</button></div>
+          </form>
+          ${
+            (products.products || []).length
+              ? `<div class="table-wrap" style="margin-top:12px"><table>
+                  <thead><tr><th>Id</th><th>Code</th><th>Name</th><th>Unit</th><th>Section</th></tr></thead>
+                  <tbody>
+                    ${(products.products || []).map((item) => `<tr>
+                      <td data-label="Id">${escapeHtml(item.id)}</td>
+                      <td data-label="Code">${escapeHtml(item.code)}</td>
+                      <td data-label="Name">${escapeHtml(item.name)}</td>
+                      <td data-label="Unit">${escapeHtml(item.unit)}</td>
+                      <td data-label="Section">${escapeHtml(item.section ? item.section.name : item.section_id)}</td>
+                    </tr>`).join("")}
+                  </tbody>
+                </table></div>`
+              : `<p class="muted">No products yet.</p>`
+          }
+        </section>
+        <section class="panel">
+          <h2>Habata workload</h2>
+          <p class="muted">A blank concurrent-job cap means this app does not invent a one-job limit.</p>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Team</th><th>Workload</th><th>Cap</th><th>On duty</th></tr></thead>
+            <tbody>
+              ${(habata.habata || []).map((item) => `<tr>
+                <td data-label="Team">${escapeHtml(item.name)}</td>
+                <td data-label="Workload">${escapeHtml(item.workload)}</td>
+                <td data-label="Cap">${item.max_concurrent_jobs == null ? "Not set" : escapeHtml(item.max_concurrent_jobs)}</td>
+                <td data-label="On duty">${item.available ? "Yes" : "No"}</td>
+              </tr>`).join("")}
+            </tbody>
+          </table></div>
+        </section>
+      `;
+      document.getElementById("section-form").onsubmit = async (event) => {
+        event.preventDefault();
+        try {
+          await API.createSection({
+            code: document.getElementById("section_code").value,
+            name: document.getElementById("section_name").value,
+            rules: { configurable: true },
+          });
+          setFlash("success", "Section created.");
+          render();
+        } catch (err) {
+          if (handleAuthError(err)) return;
+          toast(err.message, "error");
+        }
+      };
+      document.getElementById("product-form").onsubmit = async (event) => {
+        event.preventDefault();
+        try {
+          await API.createProduct({
+            code: document.getElementById("product_code").value,
+            name: document.getElementById("catalogue_product_name").value,
+            unit: document.getElementById("product_unit").value,
+            section_id: Number(document.getElementById("product_section").value),
+          });
+          setFlash("success", "Product created.");
+          render();
+        } catch (err) {
+          if (handleAuthError(err)) return;
+          toast(err.message, "error");
+        }
+      };
+    } catch (err) {
+      if (!handleAuthError(err)) errorView(err.message);
+    }
+  }
+
   async function render() {
     header.classList.remove("nav-open");
     navToggle.setAttribute("aria-expanded", "false");
@@ -1722,6 +2241,10 @@
     if (adminDetail) return renderRequestDetail(adminDetail[1]);
     if (path === "/admin/board") return renderBoard(query);
     if (path === "/admin/resources") return renderAdminResources();
+    if (path === "/admin/stock") return renderAdminStock(query);
+    if (path === "/admin/movements") return renderAdminMovements(query);
+    if (path === "/admin/intelligence") return renderAdminIntelligence(query);
+    if (path === "/admin/catalogue") return renderAdminCatalogue();
     if (path === "/admin/map") return renderMapPage();
 
     errorView("This page does not exist.");

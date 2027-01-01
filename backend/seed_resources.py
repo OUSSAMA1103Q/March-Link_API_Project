@@ -4,9 +4,13 @@ Building numbers and coordinates are editable placeholders. They are not
 official Bir El Kassaa positions. Habata names and phone numbers are fake.
 """
 
+import json
+
 from db import db
 from models.building import Building
 from models.habata import Habata
+from models.market_section import MarketSection
+from models.product import CatalogUnit
 
 # Approximate map center for the Bir El Kassaa wholesale market, used only to
 # keep placeholder markers on the opening view. These coordinates are not
@@ -56,6 +60,35 @@ PLACEHOLDER_BUILDINGS = [
     },
 ]
 
+# Starting sections only. Rules stay empty until an admin configures them.
+# Fruit/vegetables and fish are catalogue labels for this student extension.
+# They are not confirmed Bir El Kassaa hall assignments, hours, or capacities.
+PLACEHOLDER_SECTIONS = [
+    {
+        "code": "fruit-vegetables",
+        "name": "Fruit and vegetables",
+        "description": (
+            "Configurable fruit and vegetables section. Hours, capacity, and "
+            "storage rules are not confirmed."
+        ),
+    },
+    {
+        "code": "fish",
+        "name": "Fish",
+        "description": (
+            "Configurable fish section. Hours, cold storage, and capacity "
+            "are not confirmed."
+        ),
+    },
+]
+
+PLACEHOLDER_UNITS = [
+    {"code": "kg", "label": "Kilogram"},
+    {"code": "crate", "label": "Crate"},
+    {"code": "box", "label": "Box"},
+    {"code": "tonne", "label": "Tonne"},
+]
+
 FAKE_HABATA = [
     {"name": "Fake Habata Alpha", "phone": "00 000 201", "building": "P-01"},
     {"name": "Fake Habata Bravo", "phone": "00 000 202", "building": "P-02"},
@@ -94,7 +127,33 @@ def seed_placeholder_resources():
                     building_id=home.id if home else None,
                     available=True,
                     is_fake=True,
+                    max_concurrent_jobs=None,
                 )
+            )
+
+    if MarketSection.query.count() == 0:
+        empty_rules = json.dumps({
+            "configurable": True,
+            "assumption": (
+                "Section rules are stored here by an admin. This seed does not "
+                "invent market hours, cold-storage rules, or habata capacity."
+            ),
+        })
+        for item in PLACEHOLDER_SECTIONS:
+            db.session.add(
+                MarketSection(
+                    code=item["code"],
+                    name=item["name"],
+                    description=item["description"],
+                    rules_json=empty_rules,
+                    is_active=True,
+                )
+            )
+
+    if CatalogUnit.query.count() == 0:
+        for item in PLACEHOLDER_UNITS:
+            db.session.add(
+                CatalogUnit(code=item["code"], label=item["label"], is_active=True)
             )
 
     db.session.commit()

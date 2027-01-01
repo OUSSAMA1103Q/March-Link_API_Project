@@ -30,7 +30,9 @@ The same models and `db.create_all()` path are used for SQLite and PostgreSQL.
 
 ## Migrations
 
-Flask-Migrate is installed and `migrate.init_app(app, db)` runs. `backend/migrations/` contains the initial revision for the current schema.
+Flask-Migrate is installed and `migrate.init_app(app, db)` runs. `backend/migrations/` contains the initial revision, the Google sign-in revision, and revision `c4e8a21b90f3` for sections, catalogue products, and stock.
+
+Upgrade a populated database with `flask db upgrade`. The stock revision adds tables and nullable columns. It does not delete existing users or logistics requests. Downgrade back to `8f3c1a90b2d4` drops the new stock tables and columns.
 
 A local start can still use `db.create_all()`. That is what `flask run` and `python app.py` do today. Use `flask db upgrade` from `backend/` when you want Alembic to create the current tables on a clean database that the app has not already created. A local start does not require `flask db upgrade`.
 
@@ -68,6 +70,9 @@ If tables already exist from `create_all()`, do not run the initial revision aga
 | `assigned_habata_team` | Handling team; market meaning still unconfirmed |
 | `assigned_building_id` | Optional foreign key to `buildings.id` |
 | `assigned_habata_id` | Optional foreign key to `habata_teams.id` |
+| `product_id` | Optional catalogue product. Stock moves only when this is set |
+| `section_id` | Optional section copied from the catalogue product |
+| `stock_state` | `reserved`, `received`, `issued`, or `released` when a stock movement has been applied |
 | `status` | Workflow status, indexed |
 | `admin_notes`, `rejection_reason` | Admin text |
 | `created_at`, `updated_at` | UTC timestamps |
@@ -85,6 +90,7 @@ Placeholder catalog. Numbers and coordinates are not official Bir El Kassaa data
 | `available` | False while a scheduled or in-progress request holds the building |
 | `latitude`, `longitude` | Editable placeholder map position |
 | `is_placeholder` | True for seeded rows |
+| `section_id` | Optional foreign key to `market_sections.id` |
 
 ### `habata_teams`
 
@@ -97,8 +103,9 @@ Fake handling-team catalog. Names and phones are not real contacts.
 | `phone` | Fake phone |
 | `building` | Placeholder building number |
 | `building_id` | Optional foreign key to `buildings.id` |
-| `available` | False while a scheduled or in-progress request holds the team |
+| `available` | Admin on-duty flag. Assignment no longer flips this for a single job |
 | `is_fake` | True for seeded rows |
+| `max_concurrent_jobs` | Optional concurrent-job cap. Null means no invented one-job limit |
 
 ### `oauth_login_attempts`
 
@@ -107,6 +114,18 @@ Short-lived Google authorization requests. Stores `state`, `nonce`, and the PKCE
 ### `oauth_pending_logins`
 
 One-time tickets after a verified Google ID token. Used when the person must choose a role, prove an existing password, or finish a linked sign-in.
+
+### `market_sections`
+
+Configurable sections such as fruit/vegetables and fish. `rules_json` stores admin-edited rules. Seed data does not invent hours, cold storage, or capacity.
+
+### `catalog_units` and `products`
+
+Units and catalogue products. Each product belongs to one section.
+
+### `stock_balances`, `stock_reservations`, `stock_reservation_lines`, `stock_movements`
+
+Physical and reserved quantity per product and building. `building_id` null means unassigned market stock. Movements are append-only and keyed by `idempotency_key`.
 
 ### `notifications`
 

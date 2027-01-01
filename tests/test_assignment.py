@@ -140,6 +140,12 @@ def test_unavailable_building_and_habata_are_blocked(client, app):
     other_building = client.get(
         "/api/admin/buildings", headers=auth_header(admin_token)
     ).get_json()["buildings"][1]
+    capped = client.patch(
+        f"/api/admin/habata/{first_habata['id']}",
+        headers=auth_header(admin_token),
+        json={"max_concurrent_jobs": 1},
+    )
+    assert capped.status_code == 200, capped.get_json()
     blocked_habata = client.post(
         f"/api/admin/requests/{second_id}/assign",
         headers=auth_header(admin_token),

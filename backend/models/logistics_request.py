@@ -28,9 +28,14 @@ class LogisticsRequest(db.Model):
     assigned_habata_team = db.Column(db.String(100))
     assigned_building_id = db.Column(db.Integer, db.ForeignKey("buildings.id"), nullable=True)
     assigned_habata_id = db.Column(db.Integer, db.ForeignKey("habata_teams.id"), nullable=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=True, index=True)
+    section_id = db.Column(db.Integer, db.ForeignKey("market_sections.id"), nullable=True, index=True)
+    stock_state = db.Column(db.String(20), nullable=True)
 
     assigned_building = db.relationship("Building", foreign_keys=[assigned_building_id])
     assigned_habata = db.relationship("Habata", foreign_keys=[assigned_habata_id])
+    catalogue_product = db.relationship("Product", foreign_keys=[product_id])
+    section = db.relationship("MarketSection", foreign_keys=[section_id])
 
     status = db.Column(db.String(30), default="submitted", index=True)
     # Possible values: submitted, under_review, approved, scheduled, in_progress, completed, rejected, cancelled
@@ -60,6 +65,9 @@ class LogisticsRequest(db.Model):
             "assigned_habata_team": self.assigned_habata_team,
             "assigned_building_id": self.assigned_building_id,
             "assigned_habata_id": self.assigned_habata_id,
+            "product_id": self.product_id,
+            "section_id": self.section_id,
+            "stock_state": self.stock_state,
             "assigned_building": (
                 self.assigned_building.to_dict() if self.assigned_building else None
             ),

@@ -14,8 +14,10 @@ class Building(db.Model):
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
     is_placeholder = db.Column(db.Boolean, nullable=False, default=True)
+    section_id = db.Column(db.Integer, db.ForeignKey("market_sections.id"), nullable=True)
 
     habata_teams = db.relationship("Habata", backref="home_building", lazy="dynamic")
+    section = db.relationship("MarketSection")
 
     def to_dict(self):
         return {
@@ -27,6 +29,7 @@ class Building(db.Model):
             "latitude": self.latitude,
             "longitude": self.longitude,
             "is_placeholder": bool(self.is_placeholder),
+            "section_id": self.section_id,
             "placeholder_note": (
                 "Placeholder building. The number and map position are editable "
                 "student placeholders, not official Bir El Kassaa data."
