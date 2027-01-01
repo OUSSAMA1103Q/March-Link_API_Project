@@ -101,9 +101,9 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - Automated feature tests under `tests/` for catalog assignment, map data, weather, holiday warnings, and security checks
 - Browser frontend in `frontend/`, served locally and calling this API
 - Local Docker files for the API and frontend
-- Deployment configuration prepared for a later host
+- Host settings for Neon PostgreSQL, the Render API, and the Cloudflare Pages frontend
 
-See `PROJECT_STATUS.md` for what is done and what is still unfinished. Nothing in this repository is a live deploy.
+See `PROJECT_STATUS.md` for what is done and what is still unfinished. Live URLs are recorded in `docs/deployment.md` after the hosts are checked.
 
 ## Admin endpoints
 
@@ -262,12 +262,12 @@ Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-l
 - Database notes: `docs/database.md`
 - Architecture: `docs/architecture.md`
 - Class diagram: `docs/class-diagram.md`
-- Later deploy names: `docs/deployment.md`
+- Deploy notes: `docs/deployment.md`
 - Google sign-in: `docs/oauth.md`
 
-## Deployment preparation
+## Deployment
 
-`Procfile`, `render.yaml`, and `docs/deployment.md` name the later host settings. Secret values are not stored in those files. This project has not been deployed to Render, Neon, GitHub Pages, or any other host.
+The hosted shape is Neon PostgreSQL, the Flask API on Render, and the static frontend on Cloudflare Pages. `Procfile`, `render.yaml`, `backend/start.sh`, and `docs/deployment.md` name the host settings. Secret values are not stored in those files.
 
 Environment variable names for a later API host:
 
@@ -289,8 +289,7 @@ Environment variable names for a later API host:
 
 - Validate the review, scheduling, building, habata, map positions, status, cancel, and notification workflow with the market
 - Add later Flask-Migrate revisions when the hosted schema changes
-- Deploy the API and a hosted PostgreSQL database when access is ready
-- Publish the frontend on a static host that can call the API
+- Register a production Google redirect URI when client credentials are available
 
 ## Project Structure
 
@@ -334,6 +333,8 @@ backend/
 ├── app.py
 ├── db.py
 ├── requirements.txt
+├── start.sh
+├── Procfile
 ├── Dockerfile
 ├── .dockerignore
 └── .env.example

@@ -21,6 +21,8 @@ http://127.0.0.1:8080/?api=http://127.0.0.1:5000
 
 The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs. An expired login token is treated as signed out.
 
+A hosted copy of this folder calls the Render API. See `docs/deployment.md`. Local pages still use `http://127.0.0.1:5000`.
+
 ## Docker local run
 
 From the project root:

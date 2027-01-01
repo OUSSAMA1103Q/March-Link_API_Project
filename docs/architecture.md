@@ -33,7 +33,7 @@ flowchart LR
 | Database | SQLite file `backend/instance/marchelink.db` from `DATABASE_URL=sqlite:///marchelink.db` | file on disk |
 | Docs | Swagger UI from the API | `http://127.0.0.1:5000/apidocs` |
 
-Docker Compose can start the API and frontend together. PostgreSQL is an optional Compose profile. A later host such as Render would run the same Flask app with Gunicorn. That host step has not been done.
+Docker Compose can start the API and frontend together. PostgreSQL is an optional Compose profile. On Render the same Flask app runs with Gunicorn after `flask db upgrade`. Hosted data lives in Neon PostgreSQL. See `docs/deployment.md`.
 
 ## API modules
 

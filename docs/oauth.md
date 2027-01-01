@@ -16,6 +16,14 @@ Google is used with OpenID Connect on top of the authorization-code grant. After
 
 Docker Compose maps the API to port 5000, so the redirect URI is the same as a host `flask run`. The values are passed at runtime from `backend/.env`. They are not copied into the image.
 
+## Production follow-up
+
+The deployed API can run without Google credentials. Email and password login stay available. Google sign-in needs a production redirect URI on the same Web application client:
+
+`https://<render-service>.onrender.com/api/auth/google/callback`
+
+Set `GOOGLE_REDIRECT_URI` to that exact value, and set `FRONTEND_URL` to the Cloudflare Pages origin. Keep the client ID and secret on Render only. Until those values are set, Google start returns 503 and the rest of the API keeps working. See `docs/deployment.md`.
+
 ## Account-linking rule
 
 Google login identifies a returning Google user by the verified ID-token `sub`, stored as `users.google_sub`.
