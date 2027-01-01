@@ -81,6 +81,13 @@ Set Render `CORS_ORIGINS` to `https://marchelink.pages.dev`. Set `FRONTEND_URL` 
 
 `frontend/_headers` sets browser security headers, including a Content-Security-Policy that allows the Render API.
 
+Public pages that do not require a login:
+
+- `https://marchelink.pages.dev/privacy.html`
+- `https://marchelink.pages.dev/terms.html`
+
+The Pages project is a Direct Upload project. Pushing `feature/cloud-deployment` does not publish those files by itself. Upload the `frontend/` folder again after a frontend change.
+
 ## Google sign-in on the deployed site
 
 Email and password login works without Google credentials. Google sign-in stays off until a production redirect URI is registered.

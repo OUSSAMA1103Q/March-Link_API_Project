@@ -45,3 +45,12 @@ Building numbers and map markers are placeholders. Habata names and phones are f
 Public registration cannot create an admin. Seed a local admin from `backend/.env` as described in the project README.
 
 Workflow labels in the interface are student MVP assumptions. They are not confirmed Bir El Kassaa market rules.
+
+## Public privacy and terms pages
+
+`privacy.html` and `terms.html` are public pages. They do not require a login. The login and register card links to both. On the live site they are:
+
+- https://marchelink.pages.dev/privacy.html
+- https://marchelink.pages.dev/terms.html
+
+Each page is written in English and French. They describe this student MVP only. They are not legal advice.
