@@ -26,6 +26,13 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Swagger: `http://127.0.0.1:5000/apidocs`
 - Frontend: `http://127.0.0.1:8080`
 
+## Hosted run
+
+- API: `https://marchelink-api-x5ai.onrender.com`
+- Swagger: `https://marchelink-api-x5ai.onrender.com/apidocs`
+- Frontend: `https://marchelink.pages.dev`
+- Database: Neon PostgreSQL project `marchelink`
+
 See `README.md` for commands.
 
 ## GitHub

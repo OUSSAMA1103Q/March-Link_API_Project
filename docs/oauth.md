@@ -20,7 +20,7 @@ Docker Compose maps the API to port 5000, so the redirect URI is the same as a h
 
 The deployed API can run without Google credentials. Email and password login stay available. Google sign-in needs a production redirect URI on the same Web application client:
 
-`https://<render-service>.onrender.com/api/auth/google/callback`
+`https://marchelink-api-x5ai.onrender.com/api/auth/google/callback`
 
 Set `GOOGLE_REDIRECT_URI` to that exact value, and set `FRONTEND_URL` to the Cloudflare Pages origin. Keep the client ID and secret on Render only. Until those values are set, Google start returns 503 and the rest of the API keeps working. See `docs/deployment.md`.
 

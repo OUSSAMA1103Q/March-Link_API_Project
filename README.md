@@ -103,7 +103,7 @@ Keep `backend/.env` private. It is gitignored and must stay out of any downloada
 - Local Docker files for the API and frontend
 - Host settings for Neon PostgreSQL, the Render API, and the Cloudflare Pages frontend
 
-See `PROJECT_STATUS.md` for what is done and what is still unfinished. Live URLs are recorded in `docs/deployment.md` after the hosts are checked.
+See `PROJECT_STATUS.md` for what is done and what is still unfinished. Hosted addresses are in `docs/deployment.md`.
 
 ## Admin endpoints
 

@@ -4,13 +4,24 @@ The API runs on Render. The database is Neon PostgreSQL. The frontend is a stati
 
 Secret values stay in the host dashboards or in a private `backend/.env`. Do not commit `backend/.env`, database URLs, passwords, API keys, or Google client secrets.
 
+## Live addresses
+
+| Piece | URL |
+| --- | --- |
+| API | `https://marchelink-api-x5ai.onrender.com` |
+| Swagger | `https://marchelink-api-x5ai.onrender.com/apidocs` |
+| Frontend | `https://marchelink.pages.dev` |
+| Database | Neon project `marchelink` in `aws-eu-central-1`. The connection string is not stored in git. |
+
+The Render service is on the free plan, so the API can sleep after idle time. The first request after sleep can take longer.
+
 ## Hosts
 
 | Piece | Host | Notes |
 | --- | --- | --- |
 | Database | Neon PostgreSQL | `DATABASE_URL` on Render. Use the pooled URL for the API. Use the direct URL for `flask db upgrade`. |
 | Backend API | Render web service `marchelink-api` | Root directory `backend`. Start command `bash start.sh`. |
-| Frontend | Cloudflare Pages | Static files from `frontend/`. The browser calls the Render API. |
+| Frontend | Cloudflare Pages project `marchelink` | Static files from `frontend/`. The browser calls the Render API. |
 
 `start.sh` runs `flask db upgrade`, then `gunicorn --bind 0.0.0.0:$PORT app:app`. Local `flask run` still uses `db.create_all()` and does not need this script.
 
@@ -46,10 +57,10 @@ health check: /
 
 `render.yaml` records that shape. `psycopg2-binary==2.9.11` stays pinned.
 
-After the service is live:
+Checked live addresses:
 
-- API health: `GET /`
-- Swagger: `/apidocs`
+- API health: `https://marchelink-api-x5ai.onrender.com/`
+- Swagger: `https://marchelink-api-x5ai.onrender.com/apidocs`
 
 ## Neon
 
@@ -66,7 +77,7 @@ flask db upgrade
 
 Publish the `frontend/` folder. On a hosted page, `frontend/js/config.js` uses the Render API origin. Local pages still default to `http://127.0.0.1:5000`. The `?api=` override still accepts only localhost URLs.
 
-Set Render `CORS_ORIGINS` to the Pages origin, for example `https://<project>.pages.dev`. Set `FRONTEND_URL` to that same origin.
+Set Render `CORS_ORIGINS` to `https://marchelink.pages.dev`. Set `FRONTEND_URL` to that same origin.
 
 `frontend/_headers` sets browser security headers, including a Content-Security-Policy that allows the Render API.
 
@@ -77,7 +88,7 @@ Email and password login works without Google credentials. Google sign-in stays 
 When Google credentials are available:
 
 1. In Google Cloud Console, open the Web application OAuth client.
-2. Add the production redirect URI `https://<render-service>.onrender.com/api/auth/google/callback`.
+2. Add the production redirect URI `https://marchelink-api-x5ai.onrender.com/api/auth/google/callback`.
 3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, and `FRONTEND_URL` on Render. Do not commit those values.
 4. Restart the Render service.
 
