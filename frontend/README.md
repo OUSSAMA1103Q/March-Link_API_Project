@@ -48,9 +48,11 @@ Workflow labels in the interface are student MVP assumptions. They are not confi
 
 ## Public privacy and terms pages
 
-`privacy.html` and `terms.html` are public pages. They do not require a login. The login and register card links to both. On the live site they are:
+`privacy.html` and `terms.html` are public pages. They do not require a login. The login and register card links to both. Cloudflare Pages serves them at these URLs, which return 200:
 
-- https://marchelink.pages.dev/privacy.html
-- https://marchelink.pages.dev/terms.html
+- https://marchelink.pages.dev/privacy
+- https://marchelink.pages.dev/terms
+
+`https://marchelink.pages.dev/privacy.html` and `https://marchelink.pages.dev/terms.html` redirect to those pages.
 
 Each page is written in English and French. They describe this student MVP only. They are not legal advice.

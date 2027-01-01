@@ -81,10 +81,12 @@ Set Render `CORS_ORIGINS` to `https://marchelink.pages.dev`. Set `FRONTEND_URL` 
 
 `frontend/_headers` sets browser security headers, including a Content-Security-Policy that allows the Render API.
 
-Public pages that do not require a login:
+Public pages that do not require a login. These URLs return 200:
 
-- `https://marchelink.pages.dev/privacy.html`
-- `https://marchelink.pages.dev/terms.html`
+- `https://marchelink.pages.dev/privacy`
+- `https://marchelink.pages.dev/terms`
+
+`/privacy.html` and `/terms.html` redirect to those pages.
 
 The Pages project is a Direct Upload project. Pushing `feature/cloud-deployment` does not publish those files by itself. Upload the `frontend/` folder again after a frontend change.
 

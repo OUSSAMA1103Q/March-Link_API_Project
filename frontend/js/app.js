@@ -319,7 +319,7 @@
             <p class="muted">New Google accounts choose buyer or seller after Google returns. An existing email and password account is linked only after that password is entered.</p>`
           }
           <p class="muted">Admin accounts are created locally by market staff. Public registration cannot create an admin.</p>
-          <p class="auth-legal muted"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms of use</a></p>
+          <p class="auth-legal muted"><a href="/privacy">Privacy policy</a> · <a href="/terms">Terms of use</a></p>
         </section>
       </div>
     `;
