@@ -1,12 +1,13 @@
-# Prepared for a later Render deploy. This file does not deploy anything by itself.
-# Set secret values in the Render dashboard. Do not commit real secrets.
+# Render Blueprint for the MarchéLink API. Secret values stay in the dashboard.
+# Database: Neon PostgreSQL via DATABASE_URL. Do not commit that URL.
 services:
   - type: web
     name: marchelink-api
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT app:app
+    startCommand: bash start.sh
+    healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.3"
@@ -15,6 +16,8 @@ services:
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGINS
         sync: false
       - key: ADMIN_EMAIL
         sync: false

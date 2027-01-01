@@ -1,6 +1,6 @@
 # MarchéLink database
 
-The API stores data with SQLAlchemy. Local development uses SQLite. PostgreSQL is the intended hosted database, including Neon later.
+The API stores data with SQLAlchemy. Local development uses SQLite. The hosted database is Neon PostgreSQL. Set `DATABASE_URL` on Render. Do not commit that URL.
 
 ## Local SQLite path
 
@@ -30,7 +30,7 @@ The same models and `db.create_all()` path are used for SQLite and PostgreSQL.
 
 ## Migrations
 
-Flask-Migrate is installed and `migrate.init_app(app, db)` runs. `backend/migrations/` contains the initial revision for the current schema.
+Flask-Migrate is installed and `migrate.init_app(app, db)` runs. `backend/migrations/` contains the initial revision and the Google sign-in revision.
 
 A local start can still use `db.create_all()`. That is what `flask run` and `python app.py` do today. Use `flask db upgrade` from `backend/` when you want Alembic to create the current tables on a clean database that the app has not already created. A local start does not require `flask db upgrade`.
 

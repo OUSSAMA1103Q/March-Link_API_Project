@@ -21,6 +21,8 @@ http://127.0.0.1:8080/?api=http://127.0.0.1:5000
 
 The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs. An expired login token is treated as signed out.
 
+A hosted copy of this folder calls the Render API. See `docs/deployment.md`. Local pages still use `http://127.0.0.1:5000`.
+
 ## Docker local run
 
 From the project root:
@@ -43,3 +45,14 @@ Building numbers and map markers are placeholders. Habata names and phones are f
 Public registration cannot create an admin. Seed a local admin from `backend/.env` as described in the project README.
 
 Workflow labels in the interface are student MVP assumptions. They are not confirmed Bir El Kassaa market rules.
+
+## Public privacy and terms pages
+
+`privacy.html` and `terms.html` are public pages. They do not require a login. The login and register card links to both. Cloudflare Pages serves them at these URLs, which return 200:
+
+- https://marchelink.pages.dev/privacy
+- https://marchelink.pages.dev/terms
+
+`https://marchelink.pages.dev/privacy.html` and `https://marchelink.pages.dev/terms.html` redirect to those pages.
+
+Each page is written in English and French. They describe this student MVP only. They are not legal advice.

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy policy — MarchéLink</title>
+  <meta name="description" content="Privacy policy for the MarchéLink student MVP. Politique de confidentialité du projet étudiant MarchéLink." />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <main id="main" class="page legal-page">
+    <p class="legal-nav">
+      <a href="./">MarchéLink</a>
+      ·
+      <a href="/terms">Terms of use</a>
+      ·
+      <a href="#francais" lang="fr">Français</a>
+    </p>
+
+    <article>
+      <h1>Privacy policy</h1>
+      <p class="muted">Last updated 1 January 2027. This page is public and does not require a login.</p>
+      <p class="legal-note">MarchéLink is a student MVP for logistics coordination at Bir El Kassaa. This page describes what the current app actually does. It is not legal advice. No company, postal address, or legal entity is named here, because none is published for this project.</p>
+
+      <h2>What MarchéLink is</h2>
+      <p>MarchéLink helps buyers, sellers, and market staff coordinate bring-and-collect logistics requests. It does not sell goods, take payments, or run a marketplace checkout.</p>
+      <p>The live site is <a href="https://marchelink.pages.dev/">https://marchelink.pages.dev/</a>. The live API is <a href="https://marchelink-api-x5ai.onrender.com/">https://marchelink-api-x5ai.onrender.com/</a>.</p>
+
+      <h2>Data the service stores</h2>
+      <p>Account and request data are stored so the service can run. The API keeps:</p>
+      <ul>
+        <li>Account details: full name, email, optional phone, role (buyer, seller, or admin), whether the account is active, and the account creation time.</li>
+        <li>A password hash. The raw password is not stored. Passwords are hashed before they are saved.</li>
+        <li>If Google sign-in is used: the Google account identifier from a verified Google ID token, plus the verified email and name Google returns.</li>
+        <li>Logistics requests: bring or collect, product name, quantity, unit, expected date, preferred time slot, optional vehicle plate and type, status, admin notes, rejection reason, and any assigned date, time slot, location, building, and handling team.</li>
+        <li>In-app notifications about those requests.</li>
+        <li>Short-lived Google sign-in records: authorization state, nonce, and PKCE verifier on the server, and a hash of a one-time ticket used after Google returns. The Google access token is not stored and is not used as the MarchéLink session.</li>
+      </ul>
+      <p>The hosted database for the live API is PostgreSQL. Building numbers, map positions, and handling-team names and phones in this MVP are placeholders or fake data. They are not presented here as official market contacts.</p>
+
+      <h2>Google sign-in</h2>
+      <p>Email and password login is always available. Google sign-in is optional. Google is asked for OpenID, email, and profile so MarchéLink can identify the Google account.</p>
+      <p>The Google client secret stays on the server. The browser never receives it. A matching Google email does not take over an existing password account. Linking Google to that account happens only after the existing password is entered. Google sign-in cannot create an admin account.</p>
+
+      <h2>Browser storage</h2>
+      <p>After login, the browser keeps the MarchéLink access token and the signed-in profile (including email and phone) in <code>localStorage</code>. The password is not stored there. A local API override, when used, is kept in <code>sessionStorage</code>. Logging out clears the saved token and profile.</p>
+
+      <h2>External services</h2>
+      <p>The app loads or requests data from outside services:</p>
+      <ul>
+        <li>Google, only if a person chooses Google sign-in.</li>
+        <li>Open-Meteo, through the API, for a weather forecast on the visit date. No API key is used.</li>
+        <li>A public holiday calendar for Tunisia (Nager.Date), through the API, so admin scheduling can show a holiday warning. The warning does not block scheduling.</li>
+        <li>EOxCloudless satellite map tiles, loaded by the browser when the map is opened. No map API key is used.</li>
+        <li>Leaflet map files from unpkg, loaded by the browser.</li>
+      </ul>
+      <p>Those services receive the technical request needed to return tiles, scripts, weather, holidays, or Google sign-in. MarchéLink does not send account passwords to them.</p>
+
+      <h2>Hosting and technical logs</h2>
+      <p>The public pages are served by Cloudflare Pages. The API runs on Render. Login and registration are rate-limited by IP address. Hosting providers may keep ordinary technical logs, such as IP address and request time, to operate and protect the service. This page does not invent a retention period that the project has not published.</p>
+
+      <h2>Who can see account data</h2>
+      <p>A buyer or seller can see their own requests and notifications. An admin can review and schedule requests. Passwords and password hashes are not shown in the app. The signed-in person’s own email and phone are returned to that account after login.</p>
+
+      <h2>Assumptions</h2>
+      <ul>
+        <li>Workflow steps, time slots, placeholder buildings, and fake handling teams follow the student MVP. They are working assumptions, not confirmed Bir El Kassaa market rules.</li>
+        <li>Data is kept for as long as the student service needs it to operate. This MVP does not publish a separate deletion timetable.</li>
+        <li>No public developer email is published in the project repository, so this page does not invent one.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>This student project does not publish a company name, postal address, or legal entity. Use the support contact shown on the Google sign-in consent screen for MarchéLink if you need to reach the developer about this live site.</p>
+    </article>
+
+    <article id="francais" lang="fr">
+      <h1>Politique de confidentialité</h1>
+      <p class="muted">Dernière mise à jour : 1er janvier 2027. Cette page est publique et ne demande pas de connexion.</p>
+      <p class="legal-note">MarchéLink est un projet étudiant (MVP) de coordination logistique pour Bir El Kassaa. Cette page décrit uniquement ce que l’application fait aujourd’hui. Ce n’est pas un avis juridique. Aucune société, adresse postale ou entité juridique n’est indiquée, car le projet n’en publie aucune.</p>
+
+      <h2>Objet du service</h2>
+      <p>MarchéLink aide les acheteurs, les vendeurs et le personnel du marché à coordonner des demandes logistiques d’apport ou de retrait. Le service ne vend pas de marchandises, n’encaisse pas de paiements et ne propose pas de caisse de place de marché.</p>
+      <p>Le site en ligne est <a href="https://marchelink.pages.dev/">https://marchelink.pages.dev/</a>. L’API en ligne est <a href="https://marchelink-api-x5ai.onrender.com/">https://marchelink-api-x5ai.onrender.com/</a>.</p>
+
+      <h2>Données conservées</h2>
+      <p>Les données de compte et de demande sont conservées pour faire fonctionner le service. L’API enregistre :</p>
+      <ul>
+        <li>Le compte : nom complet, e-mail, téléphone facultatif, rôle (acheteur, vendeur ou administrateur), état actif ou inactif, et date de création.</li>
+        <li>Une empreinte du mot de passe. Le mot de passe en clair n’est pas stocké. Les mots de passe sont hachés avant enregistrement.</li>
+        <li>Si la connexion Google est utilisée : l’identifiant Google issu d’un jeton d’identité vérifié, ainsi que l’e-mail vérifié et le nom renvoyés par Google.</li>
+        <li>Les demandes logistiques : apport ou retrait, produit, quantité, unité, date prévue, créneau souhaité, plaque et type de véhicule facultatifs, statut, notes d’administration, motif de refus, et le cas échéant la date, le créneau, le lieu, le bâtiment et l’équipe de manutention assignés.</li>
+        <li>Les notifications internes liées à ces demandes.</li>
+        <li>Des enregistrements temporaires de connexion Google : état, nonce et vérificateur PKCE côté serveur, et l’empreinte d’un ticket à usage unique après le retour de Google. Le jeton d’accès Google n’est pas stocké et ne sert pas de session MarchéLink.</li>
+      </ul>
+      <p>La base de données en ligne de l’API est PostgreSQL. Les numéros de bâtiments, les positions sur la carte et les noms et téléphones des équipes de manutention de ce MVP sont des données fictives ou provisoires. Ils ne sont pas présentés ici comme des contacts officiels du marché.</p>
+
+      <h2>Connexion Google</h2>
+      <p>La connexion par e-mail et mot de passe reste disponible. La connexion Google est facultative. Google est sollicité pour OpenID, l’e-mail et le profil afin d’identifier le compte Google.</p>
+      <p>Le secret client Google reste sur le serveur. Le navigateur ne le reçoit pas. Un e-mail Google identique ne permet pas de prendre le contrôle d’un compte déjà créé avec un mot de passe. L’association n’a lieu qu’après saisie de ce mot de passe. La connexion Google ne peut pas créer un compte administrateur.</p>
+
+      <h2>Stockage dans le navigateur</h2>
+      <p>Après connexion, le navigateur conserve le jeton d’accès MarchéLink et le profil connecté (y compris l’e-mail et le téléphone) dans <code>localStorage</code>. Le mot de passe n’y est pas stocké. Une adresse d’API locale, si elle est utilisée, est gardée dans <code>sessionStorage</code>. La déconnexion efface le jeton et le profil enregistrés.</p>
+
+      <h2>Services externes</h2>
+      <p>L’application charge ou demande des données à des services extérieurs :</p>
+      <ul>
+        <li>Google, uniquement si la personne choisit la connexion Google.</li>
+        <li>Open-Meteo, via l’API, pour la prévision météo du jour de visite. Aucune clé d’API n’est utilisée.</li>
+        <li>Un calendrier public des jours fériés tunisiens (Nager.Date), via l’API, afin d’afficher un avertissement lors de la planification. L’avertissement n’empêche pas la planification.</li>
+        <li>Les tuiles satellite EOxCloudless, chargées par le navigateur à l’ouverture de la carte. Aucune clé d’API cartographique n’est utilisée.</li>
+        <li>Les fichiers de la bibliothèque Leaflet, chargés depuis unpkg par le navigateur.</li>
+      </ul>
+      <p>Ces services reçoivent la requête technique nécessaire pour renvoyer tuiles, scripts, météo, jours fériés ou connexion Google. MarchéLink ne leur envoie pas les mots de passe des comptes.</p>
+
+      <h2>Hébergement et journaux techniques</h2>
+      <p>Les pages publiques sont servies par Cloudflare Pages. L’API tourne sur Render. La connexion et l’inscription sont limitées par adresse IP. Les hébergeurs peuvent conserver des journaux techniques ordinaires, comme l’adresse IP et l’heure de la requête, pour faire fonctionner et protéger le service. Cette page n’invente pas une durée de conservation que le projet n’a pas publiée.</p>
+
+      <h2>Qui peut voir les données de compte</h2>
+      <p>Un acheteur ou un vendeur voit ses propres demandes et notifications. Un administrateur peut examiner et planifier les demandes. Les mots de passe et leurs empreintes ne sont pas affichés dans l’application. L’e-mail et le téléphone de la personne connectée sont renvoyés à ce compte après connexion.</p>
+
+      <h2>Hypothèses</h2>
+      <ul>
+        <li>Les étapes du flux, les créneaux, les bâtiments provisoires et les équipes fictives suivent le MVP étudiant. Ce sont des hypothèses de travail, pas des règles confirmées du marché de Bir El Kassaa.</li>
+        <li>Les données sont conservées tant que le service étudiant en a besoin pour fonctionner. Ce MVP ne publie pas de calendrier de suppression distinct.</li>
+        <li>Aucun e-mail public de développeur n’est publié dans le dépôt du projet, donc cette page n’en invente pas.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>Ce projet étudiant ne publie pas de nom de société, d’adresse postale ni d’entité juridique. Utilisez le contact d’assistance indiqué sur l’écran de consentement Google de MarchéLink pour joindre le développeur au sujet de ce site en ligne.</p>
+    </article>
+  </main>
+</body>
+</html>

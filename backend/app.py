@@ -1,4 +1,4 @@
-from flask import Flask
+from flask import Flask, Response
 from flask_cors import CORS
 from flasgger import Swagger
 from dotenv import load_dotenv
@@ -97,6 +97,9 @@ def create_app():
     _ensure_sqlite_directory(database_url)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    # Hosted Postgres, including Neon, can drop idle connections after sleep.
+    if database_url.startswith("postgresql"):
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = JWT_ACCESS_TOKEN_EXPIRES
 
     # Extensions
@@ -200,6 +203,17 @@ def create_app():
             "docs": "/apidocs",
             "version": "0.4.0"
         }
+
+    @app.route("/google2ee7536e1921e8ec.html")
+    def google_site_verification():
+        """Serve the Search Console HTML verification file unchanged."""
+        path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "google2ee7536e1921e8ec.html",
+        )
+        with open(path, "rb") as handle:
+            body = handle.read()
+        return Response(body, status=200, content_type="text/html; charset=utf-8")
 
     return app
 

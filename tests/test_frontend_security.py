@@ -24,7 +24,7 @@ function run(search, stored) {
   const store = {};
   if (stored) store.marchelink_api = stored;
   const context = {
-    window: { location: { search }, MARCHE_LINK: null },
+    window: { location: { search, hostname: "127.0.0.1" }, MARCHE_LINK: null },
     sessionStorage: {
       getItem: (key) => (key in store ? store[key] : null),
       setItem: (key, value) => { store[key] = String(value); },
@@ -56,6 +56,35 @@ console.log(JSON.stringify({ local, named, remote, storedRemote }));
     assert payload["remote"]["base"] == "http://127.0.0.1:5000"
     assert "marchelink_api" not in payload["remote"]["store"]
     assert payload["storedRemote"]["base"] == "http://127.0.0.1:5000"
+
+
+def test_hosted_frontend_uses_render_api():
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+const source = fs.readFileSync(process.argv[1], "utf8");
+const store = {};
+const context = {
+  window: { location: { search: "", hostname: "marchelink.pages.dev" }, MARCHE_LINK: null },
+  sessionStorage: {
+    getItem: (key) => (key in store ? store[key] : null),
+    setItem: (key, value) => { store[key] = String(value); },
+    removeItem: (key) => { delete store[key]; },
+  },
+  URLSearchParams,
+  URL,
+};
+vm.createContext(context);
+vm.runInContext(source, context);
+console.log(context.window.MARCHE_LINK.API_BASE);
+"""
+    result = subprocess.run(
+        ["node", "-e", script, os.path.join(FRONTEND, "js", "config.js")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.strip() == "https://marchelink-api-x5ai.onrender.com"
 
 
 def test_map_popup_shows_html_label_as_text():

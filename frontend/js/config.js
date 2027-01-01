@@ -1,5 +1,8 @@
-/* API location for this local frontend. Override with ?api= only for localhost URLs. */
+/* API location for the local frontend and the hosted Cloudflare Pages site.
+   Override with ?api= only for localhost URLs. */
 (function () {
+  var PRODUCTION_API_BASE = "https://marchelink-api-x5ai.onrender.com";
+
   function allowedApiBase(value) {
     if (!value || typeof value !== "string") return null;
     try {
@@ -13,6 +16,15 @@
     }
   }
 
+  function pageIsLocal() {
+    const host = ((window.location && window.location.hostname) || "").toLowerCase();
+    return !host || host === "127.0.0.1" || host === "localhost";
+  }
+
+  function defaultApiBase() {
+    return pageIsLocal() ? "http://127.0.0.1:5000" : PRODUCTION_API_BASE;
+  }
+
   const params = new URLSearchParams(window.location.search);
   const fromQuery = allowedApiBase(params.get("api"));
   const stored = allowedApiBase(sessionStorage.getItem("marchelink_api"));
@@ -22,7 +34,7 @@
     sessionStorage.removeItem("marchelink_api");
   }
   window.MARCHE_LINK = {
-    API_BASE: fromQuery || stored || "http://127.0.0.1:5000",
+    API_BASE: fromQuery || stored || defaultApiBase(),
     allowedApiBase: allowedApiBase,
   };
 })();

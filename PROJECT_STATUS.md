@@ -18,7 +18,7 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - SQLite local development with `db.create_all()` on startup
 - Initial Flask-Migrate revision for the current schema; local start can still use `create_all()`
 - Docker files for a local API container
-- Deployment **configuration** and environment variable names for a later host
+- Host settings for Neon PostgreSQL, the Render API, and the Cloudflare Pages frontend
 
 ## Local run
 
@@ -26,18 +26,23 @@ Student MVP for wholesale-market logistics coordination at Bir El Kassaa. Workfl
 - Swagger: `http://127.0.0.1:5000/apidocs`
 - Frontend: `http://127.0.0.1:8080`
 
+## Hosted run
+
+- API: `https://marchelink-api-x5ai.onrender.com`
+- Swagger: `https://marchelink-api-x5ai.onrender.com/apidocs`
+- Frontend: `https://marchelink.pages.dev`
+- Database: Neon PostgreSQL project `marchelink`
+
 See `README.md` for commands.
 
 ## GitHub
 
-The code is on GitHub at `OUSSAMA1103Q/March-Link_API_Project`, branch `feature/remaining-gaps`. `main` is unchanged. Nothing from this branch is merged.
+The code is on GitHub at `OUSSAMA1103Q/March-Link_API_Project`. Deploy configuration lives on `feature/cloud-deployment`. That branch is not merged into `main`.
 
 ## Not done
 
-- No Render deploy
-- No Neon or other hosted PostgreSQL
-- No GitHub Pages publish
-- Later Flask-Migrate revisions after the initial schema, if the hosted schema changes
+- Production Google sign-in, until a production redirect URI and client credentials are set on Render
+- Later Flask-Migrate revisions after the current schema, if the hosted schema changes
 - Market rules, including habata, building numbers, and map positions, still need validation
 - Email, SMS, payments, and trading stay outside this MVP
 
