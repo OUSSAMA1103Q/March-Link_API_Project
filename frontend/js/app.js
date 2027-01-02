@@ -1296,6 +1296,14 @@
       ]);
       const requests = requestData.requests || [];
       const counts = overview.request_counts || {};
+      const statusValues = [
+        Number(counts.submitted || 0),
+        Number(counts.approved || 0),
+        Number(counts.scheduled || 0),
+        Number(counts.in_progress || 0),
+        Number(counts.completed || 0),
+      ];
+      const statusChartTotal = statusValues.reduce((sum, value) => sum + value, 0);
       const stock = overview.stock || {};
       const alerts = overview.alerts || [];
       const products = overview.products || [];
@@ -1321,7 +1329,11 @@
         <div class="chart-grid">
           <section class="panel chart-card">
             <h2>Requests by status</h2>
-            <canvas id="overview-status-chart" aria-label="Requests by status"></canvas>
+            ${
+              statusChartTotal
+                ? `<canvas id="overview-status-chart" aria-label="Requests by status"></canvas>`
+                : `<p class="muted chart-empty">No requests yet.</p>`
+            }
           </section>
           <section class="panel chart-card">
             <h2>Stock and shortage</h2>
@@ -1380,24 +1392,24 @@
           }
         </section>
       `;
-      renderChart("overview-status-chart", {
-        type: "bar",
-        data: {
-          labels: ["Submitted", "Approved", "Scheduled", "In progress", "Completed"],
-          datasets: [{
-            label: "Requests",
-            data: [
-              counts.submitted || 0,
-              counts.approved || 0,
-              counts.scheduled || 0,
-              counts.in_progress || 0,
-              counts.completed || 0,
-            ],
-            backgroundColor: "#1f6b4a",
-          }],
-        },
-        options: { responsive: true, plugins: { legend: { display: false } } },
-      });
+      if (statusChartTotal) {
+        renderChart("overview-status-chart", {
+          type: "bar",
+          data: {
+            labels: ["Submitted", "Approved", "Scheduled", "In progress", "Completed"],
+            datasets: [{
+              label: "Requests",
+              data: statusValues,
+              backgroundColor: "#1f6b4a",
+            }],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+          },
+        });
+      }
       renderChart("overview-stock-chart", {
         type: "bar",
         data: {

@@ -248,6 +248,7 @@ img { max-width: 100%; }
 }
 .chart-card { min-height: 260px; }
 .chart-card canvas { width: 100% !important; max-height: 240px; }
+.chart-card .chart-empty { margin: 48px 0 0; }
 .pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 
 .form-grid {
