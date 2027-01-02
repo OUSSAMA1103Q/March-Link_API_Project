@@ -56,7 +56,6 @@ def create_request():
           type: object
           required:
             - operation_type
-            - product_name
             - quantity
             - expected_date
           properties:
@@ -65,10 +64,11 @@ def create_request():
               enum: [bring, collect]
             product_id:
               type: integer
-              description: Optional catalogue product. Stock is tracked only when this is set.
+              description: Optional catalogue product. Stock is tracked only when this is set. product_name may be omitted when product_id is set.
             product_name:
               type: string
               maxLength: 120
+              description: Required unless product_id names an active catalogue product.
             quantity:
               type: number
               description: Finite number greater than 0
@@ -257,7 +257,8 @@ def cancel_request(request_id):
       MVP assumption: only the request owner can cancel, and only while
       the request is still submitted. Another user's request is treated
       as not found. On success, status becomes cancelled and an unread
-      notification is created for the owner.
+      notification is created for the owner. A held catalogue collect
+      reservation is released once.
     parameters:
       - in: path
         name: request_id

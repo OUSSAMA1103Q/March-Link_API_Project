@@ -221,7 +221,11 @@ def approve_request(request_id):
     ---
     tags:
       - Admin
-    description: On success, an unread notification is created for the request owner.
+    description: >
+      On success, an unread notification is created for the request owner.
+      An optional product_id links an active catalogue product. A catalogue
+      collect request reserves available stock. If available stock is short,
+      approval returns 409 and the request stays submitted.
     security:
       - Bearer: []
     parameters:
@@ -305,7 +309,9 @@ def reject_request(request_id):
     ---
     tags:
       - Admin
-    description: On success, an unread notification is created for the request owner.
+    description: >
+      On success, an unread notification is created for the request owner.
+      A held catalogue collect reservation is released once.
     security:
       - Bearer: []
     parameters:
@@ -411,8 +417,12 @@ def assign_request(request_id):
       location is set. That conflict returns 409.
       Compatibility: assigned_location and assigned_habata_team may still
       be sent as free text, matching existing Postman checks.
-      Catalog assignment: send building_id and/or habata_id. Those rows
-      must be available. An unavailable building or habata returns 409.
+      Catalog assignment: send building_id and/or habata_id. A building
+      must be available and is held exclusively until the request is
+      completed or reassigned. A habata team must be on duty. Workload
+      counts scheduled and in-progress jobs. A null max_concurrent_jobs
+      does not invent a one-job cap. An unavailable building, an off-duty
+      habata team, or a habata team at its configured cap returns 409.
       Buyers and sellers cannot choose a building.
       If the assigned date is a Tunisian public holiday, the response
       still succeeds and includes a warning that names the holiday.
@@ -468,7 +478,7 @@ def assign_request(request_id):
       404:
         description: Not found
       409:
-        description: Date/time/location conflict, or the building or habata is unavailable
+        description: Date/time/location conflict, unavailable building, off-duty habata team, or habata team at its configured cap
     """
     logistics_request, error = _get_request_or_404(request_id)
     if error:

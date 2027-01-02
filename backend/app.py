@@ -123,8 +123,10 @@ def create_app():
             "title": "MarchéLink API",
             "description": (
                 "Wholesale Market Logistics Coordination API — Bir El Kassaa. "
-                "Status transitions and notification messages in this MVP are assumptions and still need market validation. "
+                "Status transitions, notification messages, stock rules, and habata workload in this MVP are assumptions and still need market validation. "
                 "Building numbers and map positions are placeholders. Habata names and phones are fake. "
+                "Catalogue-linked requests can move admin stock. Buyers and sellers can list catalogue names and units. Stock quantities stay admin-only. "
+                "Habata occupancy is workload-based. Buildings stay exclusive while a scheduled or in-progress request holds them. "
                 f"Access tokens expire after {JWT_ACCESS_TOKEN_HOURS} hours. "
                 "CORS allows the local frontend origins http://127.0.0.1:8080 and http://localhost:8080, "
                 "plus any extra origins listed in CORS_ORIGINS. "

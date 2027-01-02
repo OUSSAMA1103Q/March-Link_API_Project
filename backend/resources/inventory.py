@@ -297,6 +297,16 @@ def admin_list_products():
       - Stock and catalogue
     security:
       - Bearer: []
+    parameters:
+      - in: query
+        name: section_id
+        type: integer
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: per_page
+        type: integer
     responses:
       200:
         description: Products
@@ -645,6 +655,37 @@ def admin_stock_movements():
       - Stock and catalogue
     security:
       - Bearer: []
+    parameters:
+      - in: query
+        name: product_id
+        type: integer
+      - in: query
+        name: building_id
+        type: integer
+      - in: query
+        name: section_id
+        type: integer
+      - in: query
+        name: request_id
+        type: integer
+      - in: query
+        name: movement_type
+        type: string
+        description: reserve, release, inbound, outbound, or adjust
+      - in: query
+        name: date_from
+        type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: date_to
+        type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: per_page
+        type: integer
     responses:
       200:
         description: Movement history
@@ -718,6 +759,30 @@ def admin_intelligence():
       - Admin intelligence
     security:
       - Bearer: []
+    parameters:
+      - in: query
+        name: section_id
+        type: integer
+      - in: query
+        name: product_id
+        type: integer
+      - in: query
+        name: building_id
+        type: integer
+      - in: query
+        name: date_from
+        type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: date_to
+        type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: page
+        type: integer
+      - in: query
+        name: per_page
+        type: integer
     responses:
       200:
         description: Per-product intelligence
@@ -755,6 +820,24 @@ def admin_shortage_alerts():
       - Admin intelligence
     security:
       - Bearer: []
+    parameters:
+      - in: query
+        name: section_id
+        type: integer
+      - in: query
+        name: product_id
+        type: integer
+      - in: query
+        name: building_id
+        type: integer
+      - in: query
+        name: date_from
+        type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: date_to
+        type: string
+        description: YYYY-MM-DD
     responses:
       200:
         description: Products whose shortage is greater than zero
@@ -779,6 +862,9 @@ def admin_overview():
       - Admin intelligence
     security:
       - Bearer: []
+    description: >
+      Returns request counts, stock totals, shortage alerts, and habata
+      workload. The today field uses the UTC date.
     responses:
       200:
         description: Request counts, stock totals, and shortage alerts

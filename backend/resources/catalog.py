@@ -70,7 +70,7 @@ def list_buildings():
 @admin_required
 def list_habata():
     """
-    List fake habata teams and availability (admin only)
+    List fake habata teams, on-duty flag, and workload (admin only)
     ---
     tags:
       - Buildings and habata
@@ -79,9 +79,12 @@ def list_habata():
     description: >
       Admin-only catalog of habata teams. Names and phone numbers are fake
       student data. Buyers and sellers cannot list or choose a habata team.
+      The response includes workload, optional max_concurrent_jobs, remaining
+      capacity, and assignable. The available flag is an admin on-duty switch.
+      A null cap does not invent a one-job limit.
     responses:
       200:
-        description: Fake habata teams with availability
+        description: Fake habata teams with on-duty flag and workload
       401:
         description: Missing or invalid token
       403:
