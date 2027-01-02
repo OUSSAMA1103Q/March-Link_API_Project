@@ -38,3 +38,7 @@ Thumbs.db
 *.log
 
 postman/
+
+# Vercel local project link. Do not commit project ids from a personal login.
+.vercel/
+backend/.vercel/

@@ -21,6 +21,10 @@ http://127.0.0.1:8080/?api=http://127.0.0.1:5000
 
 The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs. An expired login token is treated as signed out.
 
+## Hosted API address
+
+Local pages keep calling `http://127.0.0.1:5000`. A Cloudflare Pages publish must set `HOSTED_API_BASE` in `js/config.js` to the Vercel API origin, and must add that origin to `connect-src` in `_headers`. Leave `HOSTED_API_BASE` blank until the Vercel hostname is copied from the Vercel project. This folder is not published from the Vercel API preparation.
+
 ## Docker local run
 
 From the project root:

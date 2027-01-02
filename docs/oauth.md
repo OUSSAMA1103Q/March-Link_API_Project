@@ -16,6 +16,18 @@ Google is used with OpenID Connect on top of the authorization-code grant. After
 
 Docker Compose maps the API to port 5000, so the redirect URI is the same as a host `flask run`. The values are passed at runtime from `backend/.env`. They are not copied into the image.
 
+## Hosted Vercel redirect
+
+The previous live API callback was `https://marchelink-api-x5ai.onrender.com/api/auth/google/callback`. The frontend origin stays `https://marchelink.pages.dev`.
+
+The Vercel callback must use the Vercel API host:
+
+```text
+https://<vercel-production-host>/api/auth/google/callback
+```
+
+Copy `<vercel-production-host>` from the Vercel project after it exists. Do not guess that hostname. Then add the exact URI to the Google Web client, set `GOOGLE_REDIRECT_URI` on Vercel to the same value, and set `FRONTEND_URL` to `https://marchelink.pages.dev`. The step list is in `docs/deployment.md`.
+
 ## Account-linking rule
 
 Google login identifies a returning Google user by the verified ID-token `sub`, stored as `users.google_sub`.

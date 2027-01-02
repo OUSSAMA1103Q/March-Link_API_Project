@@ -2,6 +2,12 @@
 
 Limits are per client IP and per endpoint. They are high enough for one
 Postman collection run, and low enough to slow rapid password guessing.
+
+The counters live in process memory. A local `flask run` process shares
+one set of counters. Vercel can run several instances, and each instance
+keeps its own counters, so the limit is not shared across the deployment.
+The current schema has no login-attempt table that can store these
+counters without a new table, so this file is left unchanged for hosting.
 """
 
 from collections import defaultdict, deque

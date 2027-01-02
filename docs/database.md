@@ -36,7 +36,7 @@ postgresql://username:password@host:5432/marchelink
 
 `psycopg2-binary` is already in `backend/requirements.txt`. If a host provides `postgres://` or `postgresql://`, the API rewrites the URL to `postgresql+psycopg2://` before connecting, because that is the installed driver.
 
-The same models and `db.create_all()` path are used for SQLite and PostgreSQL.
+The same models and `db.create_all()` path are used for local SQLite and local PostgreSQL. On Vercel the API requires the Neon pooled PostgreSQL URL, skips `db.create_all()`, and does not run migrations on cold start. Apply `flask db upgrade` as a separate owner step after a Neon backup. See `docs/deployment.md`.
 
 PostgreSQL is required for stock concurrency claims. `stock_service.py` uses a transaction and, on PostgreSQL, `SELECT … FOR UPDATE` on the request row and the product’s stock rows. SQLite tests cover the business rules. They are not used as proof of row locking.
 

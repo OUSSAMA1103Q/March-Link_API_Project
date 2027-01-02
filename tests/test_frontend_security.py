@@ -24,7 +24,7 @@ function run(search, stored) {
   const store = {};
   if (stored) store.marchelink_api = stored;
   const context = {
-    window: { location: { search }, MARCHE_LINK: null },
+    window: { location: { search, hostname: "127.0.0.1" }, MARCHE_LINK: null },
     sessionStorage: {
       getItem: (key) => (key in store ? store[key] : null),
       setItem: (key, value) => { store[key] = String(value); },
@@ -56,6 +56,86 @@ console.log(JSON.stringify({ local, named, remote, storedRemote }));
     assert payload["remote"]["base"] == "http://127.0.0.1:5000"
     assert "marchelink_api" not in payload["remote"]["store"]
     assert payload["storedRemote"]["base"] == "http://127.0.0.1:5000"
+
+
+def test_hosted_frontend_uses_configured_api_base():
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+let source = fs.readFileSync(process.argv[1], "utf8");
+source = source.replace('var HOSTED_API_BASE = "";', 'var HOSTED_API_BASE = "https://api.example.test";');
+
+function run(hostname, search) {
+  const store = {};
+  const context = {
+    window: { location: { search: search || "", hostname }, MARCHE_LINK: null },
+    sessionStorage: {
+      getItem: (key) => (key in store ? store[key] : null),
+      setItem: (key, value) => { store[key] = String(value); },
+      removeItem: (key) => { delete store[key]; },
+    },
+    URLSearchParams,
+    URL,
+  };
+  vm.createContext(context);
+  vm.runInContext(source, context);
+  return context.window.MARCHE_LINK.API_BASE;
+}
+
+const hosted = run("marchelink.pages.dev");
+const local = run("127.0.0.1");
+const localOverride = run("marchelink.pages.dev", "?api=http://127.0.0.1:5050");
+console.log(JSON.stringify({ hosted, local, localOverride }));
+"""
+    result = subprocess.run(
+        ["node", "-e", script, os.path.join(FRONTEND, "js", "config.js")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["hosted"] == "https://api.example.test"
+    assert payload["local"] == "http://127.0.0.1:5000"
+    # Hosted pages still ignore a remote ?api= override. Localhost override stays allowed.
+    assert payload["localOverride"] == "http://127.0.0.1:5050"
+
+
+def test_hosted_frontend_does_not_fall_back_to_localhost():
+    script = r"""
+const fs = require("fs");
+const vm = require("vm");
+const source = fs.readFileSync(process.argv[1], "utf8");
+const store = {};
+const context = {
+  window: { location: { search: "", hostname: "marchelink.pages.dev" }, MARCHE_LINK: null },
+  sessionStorage: {
+    getItem: (key) => (key in store ? store[key] : null),
+    setItem: (key, value) => { store[key] = String(value); },
+    removeItem: (key) => { delete store[key]; },
+  },
+  URLSearchParams,
+  URL,
+};
+vm.createContext(context);
+vm.runInContext(source, context);
+console.log(JSON.stringify({
+  base: context.window.MARCHE_LINK.API_BASE,
+  hosted: context.window.MARCHE_LINK.hostedApiBase,
+}));
+"""
+    result = subprocess.run(
+        ["node", "-e", script, os.path.join(FRONTEND, "js", "config.js")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    payload = json.loads(result.stdout)
+    assert payload["hosted"] == ""
+    assert payload["base"] == ""
+    assert "127.0.0.1" not in payload["base"]
+    source = open(os.path.join(FRONTEND, "js", "config.js"), encoding="utf-8").read()
+    assert "HOSTED_API_BASE" in source
+    assert "marchelink-api-x5ai.onrender.com" not in source
 
 
 def test_map_popup_shows_html_label_as_text():

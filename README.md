@@ -57,7 +57,7 @@ If the API has already started once, `create_all()` has already created the tabl
 - Set `SECRET_KEY` and `JWT_SECRET_KEY` in `backend/.env` to your own values. The process refuses to start, and login refuses to issue tokens, when either value is missing, blank, or still a known development default.
 - Access tokens expire after **8 hours**. After that, the API returns 401 and the frontend treats the session as signed out.
 - CORS allows the local frontend origins `http://127.0.0.1:8080` and `http://localhost:8080`. Set `CORS_ORIGINS` to a comma-separated list when a later host needs another origin. The API does not allow every origin. A `*` value in `CORS_ORIGINS` is ignored.
-- Login and register are limited to **20 attempts per IP per 15 minutes**. That is enough for one Postman collection run, including a few failed logins, and it slows rapid repeated guessing. Extra attempts return 429. Those counters live in process memory.
+- Login and register are limited to **20 attempts per IP per 15 minutes**. That is enough for one Postman collection run, including a few failed logins, and it slows rapid repeated guessing. Extra attempts return 429. Those counters live in process memory. On Vercel they are not shared across serverless instances.
 - Register requires a password of at least 8 characters, a basic email format, string fields, and lengths that match the stored models. A logistics request quantity must be a finite number greater than 0. Invalid input returns 400.
 - A disabled account cannot use authenticated routes, including `/api/auth/me`, logistics requests, notifications, buildings, weather, and holidays.
 - Startup admin seed creates or updates an account only when that email is unused or already an admin. It does not promote a buyer or seller, and it does not replace that person's password.
@@ -318,9 +318,11 @@ Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-l
 
 ## Deployment preparation
 
-`Procfile`, `render.yaml`, and `docs/deployment.md` name host settings. Secret values are not stored in those files. This stock-dashboard branch was verified locally. It was not deployed as part of this documentation update.
+`backend/vercel.json`, `backend/.python-version`, and `docs/deployment.md` name the Vercel Hobby settings for the Flask API. Secret values are not stored in those files. This branch prepares that host. It does not deploy Vercel, Cloudflare Pages, or Neon.
 
-The live Render API account was suspended. Live checks of the API, Swagger, the hosted database, Cloudflare Pages, and live Google sign-in were not completed.
+The frontend stays on Cloudflare Pages. Before a later Pages publish, set `HOSTED_API_BASE` in `frontend/js/config.js` to the copied Vercel API origin. Local pages still call `http://127.0.0.1:5000`.
+
+On Vercel the API uses the Neon pooled `DATABASE_URL`, refuses SQLite, and does not run migrations on cold start. The owner backs up Neon, then runs `flask db upgrade` as a separate step. Login and register rate limits stay in process memory and are not shared across serverless instances.
 
 Environment variable names for an API host:
 

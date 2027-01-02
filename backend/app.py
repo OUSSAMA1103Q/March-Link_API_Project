@@ -1,7 +1,9 @@
-from flask import Flask
+from flask import Flask, Response
 from flask_cors import CORS
 from flasgger import Swagger
 from dotenv import load_dotenv
+from sqlalchemy.pool import NullPool
+from werkzeug.middleware.proxy_fix import ProxyFix
 import os
 import sys
 
@@ -30,6 +32,15 @@ from security_config import (
 )
 
 load_dotenv()
+
+
+class HostedDatabaseError(RuntimeError):
+    """Raised when a hosted run is missing a usable PostgreSQL URL."""
+
+
+def _running_on_vercel():
+    """True on Vercel. The platform sets VERCEL=1."""
+    return (os.getenv("VERCEL") or "").strip() == "1"
 
 
 def _normalize_database_url(url):
@@ -79,6 +90,40 @@ _FLASK_DB_COMMANDS = {
 }
 
 
+def _database_url_for_runtime():
+    """Return the SQLAlchemy URL for this process.
+
+    Local runs still default to SQLite. Vercel must use the Neon pooled
+    PostgreSQL URL from DATABASE_URL. A missing or SQLite URL is refused so
+    the function never writes a local database file.
+    """
+    raw = os.getenv("DATABASE_URL")
+    if _running_on_vercel():
+        if raw is None or not str(raw).strip():
+            raise HostedDatabaseError(
+                "DATABASE_URL must be set to the Neon pooled PostgreSQL URL on Vercel."
+            )
+        url = _normalize_database_url(str(raw).strip())
+        if not url.startswith("postgresql"):
+            raise HostedDatabaseError(
+                "DATABASE_URL on Vercel must be a PostgreSQL URL. SQLite is not used."
+            )
+        return url
+    return _normalize_database_url(raw or "sqlite:///marchelink.db")
+
+
+def _engine_options(database_url):
+    """Keep hosted Postgres connections short-lived and able to recover."""
+    if not database_url.startswith("postgresql"):
+        return {}
+    options = {"pool_pre_ping": True}
+    if _running_on_vercel():
+        # Neon already pools. Do not keep a process-local SQLAlchemy pool
+        # across serverless instances.
+        options["poolclass"] = NullPool
+    return options
+
+
 def _running_flask_db_command():
     """True when Flask-Migrate is applying or creating revisions.
 
@@ -98,13 +143,21 @@ def create_app():
     secret_key, jwt_secret_key = require_app_secrets()
     app.config["SECRET_KEY"] = secret_key
     app.config["JWT_SECRET_KEY"] = jwt_secret_key
-    database_url = _normalize_database_url(
-        os.getenv("DATABASE_URL", "sqlite:///marchelink.db")
-    )
-    _ensure_sqlite_directory(database_url)
+    database_url = _database_url_for_runtime()
+    if not _running_on_vercel():
+        _ensure_sqlite_directory(database_url)
     app.config["SQLALCHEMY_DATABASE_URI"] = database_url
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    engine_options = _engine_options(database_url)
+    if engine_options:
+        app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options
     app.config["JWT_ACCESS_TOKEN_EXPIRES"] = JWT_ACCESS_TOKEN_EXPIRES
+    # JWT auth does not use Flask sessions. Keep the default signed-cookie
+    # session interface and never configure a filesystem session store.
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    if _running_on_vercel():
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     # Extensions
     db.init_app(app)
@@ -183,7 +236,10 @@ def create_app():
     # Local start still creates missing tables with db.create_all().
     # Flask-Migrate commands skip that bootstrap so `flask db upgrade` can
     # create the schema on a clean SQLite database.
-    if not _running_flask_db_command():
+    # Vercel does not create tables, alter columns, seed rows, or run
+    # migrations on import or on a cold start. The owner runs migrations
+    # as a separate step after backing up Neon.
+    if not _running_flask_db_command() and not _running_on_vercel():
         with app.app_context():
             db.create_all()
             ensure_assignment_columns()
@@ -212,6 +268,17 @@ def create_app():
             "docs": "/apidocs",
             "version": "0.4.0"
         }
+
+    @app.route("/google2ee7536e1921e8ec.html")
+    def google_site_verification():
+        """Serve the Search Console HTML verification file unchanged."""
+        path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "google2ee7536e1921e8ec.html",
+        )
+        with open(path, "rb") as handle:
+            body = handle.read()
+        return Response(body, status=200, content_type="text/html; charset=utf-8")
 
     return app
 
