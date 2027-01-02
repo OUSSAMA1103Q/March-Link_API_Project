@@ -1,9 +1,9 @@
 /* API location for local pages and the hosted Cloudflare Pages site.
-   Set HOSTED_API_BASE to the Vercel API origin before publishing Pages.
-   Leave it blank for local runs. Do not put secrets here.
+   HOSTED_API_BASE is the Vercel API origin used by Cloudflare Pages.
+   Local pages still default to http://127.0.0.1:5000. Do not put secrets here.
    Override with ?api= only for localhost URLs. */
 (function () {
-  var HOSTED_API_BASE = "";
+  var HOSTED_API_BASE = "https://march-link-api-project.vercel.app";
 
   function allowedLocalApiBase(value) {
     if (!value || typeof value !== "string") return null;

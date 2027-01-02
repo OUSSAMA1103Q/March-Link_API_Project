@@ -107,14 +107,13 @@ If the backup is missing, stop. Do not upgrade first.
 
 ## Frontend API address
 
-Cloudflare Pages is not deployed from this branch. When the owner later publishes `frontend/`:
+Hosted Cloudflare Pages calls the Vercel API:
 
-1. Copy the Vercel production origin, for example `https://<vercel-production-host>`.
-2. In `frontend/js/config.js`, set `HOSTED_API_BASE` to that origin.
-3. In `frontend/_headers`, add the same origin to `connect-src`.
-4. Upload `frontend/` to the existing Pages project.
+1. `frontend/js/config.js` sets `HOSTED_API_BASE` to `https://march-link-api-project.vercel.app`.
+2. `frontend/_headers` lists that origin in `connect-src`.
+3. Upload `frontend/` to the existing Pages project.
 
-Local pages still default to `http://127.0.0.1:5000`. The `?api=` override still accepts only localhost URLs. `HOSTED_API_BASE` starts blank so this branch does not hardcode a guessed Vercel hostname or the old Render hostname.
+Local pages still default to `http://127.0.0.1:5000`. The `?api=` override still accepts only localhost URLs. The hosted origin is the copied Vercel production host, not the old Render hostname.
 
 ## Google redirect URI
 

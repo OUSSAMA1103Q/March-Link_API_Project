@@ -320,7 +320,7 @@ Then set `DATABASE_URL` in `backend/.env` to `postgresql://marchelink:choose-a-l
 
 `backend/vercel.json`, `backend/.python-version`, and `docs/deployment.md` name the Vercel Hobby settings for the Flask API. Secret values are not stored in those files. This branch prepares that host. It does not deploy Vercel, Cloudflare Pages, or Neon.
 
-The frontend stays on Cloudflare Pages. Before a later Pages publish, set `HOSTED_API_BASE` in `frontend/js/config.js` to the copied Vercel API origin. Local pages still call `http://127.0.0.1:5000`.
+The frontend stays on Cloudflare Pages. Hosted pages call `https://march-link-api-project.vercel.app` through `HOSTED_API_BASE` in `frontend/js/config.js`. Local pages still call `http://127.0.0.1:5000`.
 
 On Vercel the API uses the Neon pooled `DATABASE_URL`, refuses SQLite, and does not run migrations on cold start. The owner backs up Neon, then runs `flask db upgrade` as a separate step. Login and register rate limits stay in process memory and are not shared across serverless instances.
 

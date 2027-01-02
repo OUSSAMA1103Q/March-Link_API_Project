@@ -63,7 +63,10 @@ def test_hosted_frontend_uses_configured_api_base():
 const fs = require("fs");
 const vm = require("vm");
 let source = fs.readFileSync(process.argv[1], "utf8");
-source = source.replace('var HOSTED_API_BASE = "";', 'var HOSTED_API_BASE = "https://api.example.test";');
+source = source.replace(
+        'var HOSTED_API_BASE = "https://march-link-api-project.vercel.app";',
+        'var HOSTED_API_BASE = "https://api.example.test";',
+    )
 
 function run(hostname, search) {
   const store = {};
@@ -130,12 +133,16 @@ console.log(JSON.stringify({
         check=True,
     )
     payload = json.loads(result.stdout)
-    assert payload["hosted"] == ""
-    assert payload["base"] == ""
+    assert payload["hosted"] == "https://march-link-api-project.vercel.app"
+    assert payload["base"] == "https://march-link-api-project.vercel.app"
     assert "127.0.0.1" not in payload["base"]
     source = open(os.path.join(FRONTEND, "js", "config.js"), encoding="utf-8").read()
     assert "HOSTED_API_BASE" in source
+    assert "https://march-link-api-project.vercel.app" in source
     assert "marchelink-api-x5ai.onrender.com" not in source
+    headers = open(os.path.join(FRONTEND, "_headers"), encoding="utf-8").read()
+    assert "https://march-link-api-project.vercel.app" in headers
+    assert "marchelink-api-x5ai.onrender.com" not in headers
 
 
 def test_map_popup_shows_html_label_as_text():

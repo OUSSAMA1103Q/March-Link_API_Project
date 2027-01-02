@@ -23,7 +23,7 @@ The `?api=` override accepts only `http://127.0.0.1` or `http://localhost` URLs.
 
 ## Hosted API address
 
-Local pages keep calling `http://127.0.0.1:5000`. A Cloudflare Pages publish must set `HOSTED_API_BASE` in `js/config.js` to the Vercel API origin, and must add that origin to `connect-src` in `_headers`. Leave `HOSTED_API_BASE` blank until the Vercel hostname is copied from the Vercel project. This folder is not published from the Vercel API preparation.
+Local pages keep calling `http://127.0.0.1:5000`. Hosted Cloudflare Pages uses `HOSTED_API_BASE` in `js/config.js`, set to `https://march-link-api-project.vercel.app`, and the same origin is listed in `connect-src` in `_headers`.
 
 ## Docker local run
 
